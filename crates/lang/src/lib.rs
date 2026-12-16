@@ -2,3 +2,4 @@
 //! WebAssembly code generator.
 
 pub mod diag;
+pub mod lexer;
