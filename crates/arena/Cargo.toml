@@ -1,0 +1,13 @@
+[package]
+name = "shove-arena"
+description = "Command-line tournament runner for Shove poker bots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "arena"
+path = "src/main.rs"
+
+[dependencies]
+shove-poker = { path = "../poker" }
