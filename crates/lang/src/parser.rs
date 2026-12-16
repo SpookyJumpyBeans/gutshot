@@ -27,6 +27,7 @@ pub struct Parser {
 pub fn parse(src: &str) -> Result<Program, Vec<Diagnostic>> {
     let (toks, mut diags) = lex(src);
     let program = Parser::new(toks).parse_program(&mut diags);
+    diags.sort_by_key(|d| d.span.start);
     match program {
         Some(p) if diags.is_empty() => Ok(p),
         _ => Err(diags),

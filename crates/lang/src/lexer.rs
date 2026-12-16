@@ -239,8 +239,16 @@ pub fn lex(src: &str) -> (Vec<Token>, Vec<Diagnostic>) {
                     let ch = src[i..].chars().next().unwrap_or('?');
                     let len = if len == 2 { 2 } else { ch.len_utf8() };
                     i += len;
-                    diags.push(bad_char(&src[start..i], Span::new(start, i)));
-                    continue;
+                    let text = &src[start..i];
+                    diags.push(bad_char(text, Span::new(start, i)));
+                    // Stand in the intended keyword so the parser does not
+                    // report a second, confusing error for the same mistake.
+                    match text {
+                        "&&" => Tok::And,
+                        "||" => Tok::Or,
+                        "!" => Tok::Not,
+                        _ => continue,
+                    }
                 }
             }
         };
@@ -400,7 +408,19 @@ mod tests {
                 "does not fit in 64 bits"
             ]
         );
-        // Identifiers around the errors survive.
-        assert_eq!(t.len(), 4);
+        // `&&` and `!` are replaced by `and` and `not` to avoid cascading
+        // parser errors; the identifiers around the errors survive.
+        let kinds: Vec<_> = t.into_iter().map(|t| t.tok).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                Tok::Ident("a".into()),
+                Tok::And,
+                Tok::Ident("b".into()),
+                Tok::Not,
+                Tok::Ident("c".into()),
+                Tok::Eof
+            ]
+        );
     }
 }
