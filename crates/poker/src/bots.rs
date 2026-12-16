@@ -1,6 +1,6 @@
 //! Reference bots written in plain Rust.
 //!
-//! They exist to test the engine before the Shove compiler exists, and later
+//! They exist to test the engine before the Gutshot compiler exists, and later
 //! serve as fixed opponents in the playground. `TightAggro` is the same
 //! strategy as the example in SPEC.md, so the compiled version can be checked
 //! against it hand for hand.

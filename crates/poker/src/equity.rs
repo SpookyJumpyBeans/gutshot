@@ -1,7 +1,7 @@
 //! Monte Carlo equity: the probability that a hand beats a uniformly random
 //! opponent hand once the board is complete. Ties count as half a win.
 //!
-//! This backs the `equity(hand, board)` built-in of the Shove language.
+//! This backs the `equity(hand, board)` built-in of the Gutshot language.
 
 use crate::cards::Card;
 use crate::eval::evaluate;

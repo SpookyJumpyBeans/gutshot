@@ -1,6 +1,6 @@
 [package]
-name = "shove-arena"
-description = "Command-line tournament runner for Shove poker bots"
+name = "gutshot-arena"
+description = "Command-line tournament runner for Gutshot poker bots"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,4 +10,4 @@ name = "arena"
 path = "src/main.rs"
 
 [dependencies]
-shove-poker = { path = "../poker" }
+gutshot-poker = { path = "../poker" }

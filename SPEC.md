@@ -1,8 +1,8 @@
-# Shove Language Specification (v0.1 draft)
+# Gutshot Language Specification (v0.1 draft)
 
-Shove is a small, statically typed language for writing heads-up No-Limit
-Hold'em bots. A Shove program compiles to a single WebAssembly module that the
-arena loads and calls once per decision.
+Gutshot is a small, statically typed language for writing heads-up No-Limit
+Hold'em bots. A Gutshot program compiles to a single WebAssembly module that the
+arena loads and calls once per decision. Source files use the `.gut` extension.
 
 ## Design goals
 
@@ -19,7 +19,7 @@ arena loads and calls once per decision.
 
 ## Example
 
-```shove
+```gutshot
 bot TightAggro {
   // Persists across hands: used for opponent modelling.
   var opp_raises: Int = 0

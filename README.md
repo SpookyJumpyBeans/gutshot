@@ -1,10 +1,12 @@
-# Shove
+# Gutshot
+
+*A long shot that hits.*
 
 A small, statically typed language for writing poker bots, compiled to
 WebAssembly, with an arena where bots play heads-up No-Limit Hold'em against
 each other.
 
-```shove
+```gutshot
 bot TightAggro {
   fn act(s: State) -> Action {
     let eq = equity(s.hand, s.board)
@@ -40,9 +42,9 @@ Requires Rust (stable).
 
 ```sh
 cargo test
-cargo run --release -p shove-arena -- tight-aggro calling-station --deals 20000
-cargo run --release -p shove-arena -- round-robin --deals 3000
-cargo run --release -p shove-arena -- bench
+cargo run --release -p gutshot-arena -- tight-aggro calling-station --deals 20000
+cargo run --release -p gutshot-arena -- round-robin --deals 3000
+cargo run --release -p gutshot-arena -- bench
 ```
 
 Example output:

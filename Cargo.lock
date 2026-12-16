@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "shove-arena"
+name = "gutshot-arena"
 version = "0.1.0"
 dependencies = [
- "shove-poker",
+ "gutshot-poker",
 ]
 
 [[package]]
-name = "shove-poker"
+name = "gutshot-poker"
 version = "0.1.0"

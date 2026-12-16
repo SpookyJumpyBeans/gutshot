@@ -1,4 +1,4 @@
-//! Heads-up No-Limit Hold'em engine for the Shove bot language.
+//! Heads-up No-Limit Hold'em engine for the Gutshot bot language.
 
 pub mod bots;
 pub mod cards;

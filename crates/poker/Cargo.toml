@@ -1,6 +1,6 @@
 [package]
-name = "shove-poker"
-description = "Heads-up No-Limit Hold'em engine for the Shove bot language"
+name = "gutshot-poker"
+description = "Heads-up No-Limit Hold'em engine for the Gutshot bot language"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -2,7 +2,7 @@
 //!
 //! A card is a `u8` in `0..52`: `rank * 4 + suit`, with rank `0` = deuce and
 //! `12` = ace. Keeping cards as plain integers makes them trivially cheap to
-//! copy and maps directly onto the `i32` card type in compiled Shove code.
+//! copy and maps directly onto the `i32` card type in compiled Gutshot code.
 
 use crate::rng::Rng;
 use std::fmt;
