@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Gutshot logo: a spade with a hole shot through its centre">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4de3ff"/>
+      <stop offset="1" stop-color="#1bb98e"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#g)" fill-rule="evenodd" d="
+    M50 5
+    C62 21 91 37 91 58
+    C91 72 81 81 68 81
+    C61 81 55.5 78 52.5 73
+    C53.5 81 57 89 64 95
+    L36 95
+    C43 89 46.5 81 47.5 73
+    C44.5 78 39 81 32 81
+    C19 81 9 72 9 58
+    C9 37 38 21 50 5 Z
+    M50 46 a10 10 0 1 0 0.001 0 Z"/>
+</svg>
