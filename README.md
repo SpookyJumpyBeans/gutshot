@@ -1,6 +1,13 @@
-# Gutshot
+![Gutshot: a long shot that hits. Pixel-art poker cards 5, 6, 8 and 9 with a glowing empty slot for the 7.](assets/gutshot-banner.png)
 
-*A long shot that hits.*
+<p align="center">
+  <a href="https://github.com/SpookyJumpyBeans/gutshot/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/SpookyJumpyBeans/gutshot/ci.yml?branch=main&style=for-the-badge&label=build&color=4de3ff&labelColor=0b1a2b&logo=githubactions&logoColor=4de3ff"></a>
+  <img alt="Rust stable" src="https://img.shields.io/badge/rust-stable-ffd166?style=for-the-badge&logo=rust&logoColor=ffd166&labelColor=0b1a2b">
+  <img alt="Compiles to WebAssembly" src="https://img.shields.io/badge/target-WebAssembly-9ce8cb?style=for-the-badge&logo=webassembly&logoColor=9ce8cb&labelColor=0b1a2b">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9ce8cb?style=for-the-badge&logo=opensourceinitiative&logoColor=9ce8cb&labelColor=0b1a2b"></a>
+</p>
+
+# Gutshot
 
 A small, statically typed language for writing poker bots, compiled to
 WebAssembly, with an arena where bots play heads-up No-Limit Hold'em against
