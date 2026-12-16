@@ -20,12 +20,18 @@ struct Opts {
 }
 
 fn parse_args() -> Result<Opts, String> {
-    let mut opts = Opts { positional: vec![], deals: 10_000, seed: 1 };
+    let mut opts = Opts {
+        positional: vec![],
+        deals: 10_000,
+        seed: 1,
+    };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut num = |flag: &str| -> Result<u64, String> {
             let v = args.next().ok_or(format!("{flag} needs a value"))?;
-            v.replace('_', "").parse().map_err(|_| format!("{flag}: '{v}' is not a number"))
+            v.replace('_', "")
+                .parse()
+                .map_err(|_| format!("{flag}: '{v}' is not a number"))
         };
         match a.as_str() {
             "--deals" | "-n" => opts.deals = num("--deals")?,
@@ -65,7 +71,10 @@ fn head_to_head(a: &str, b: &str, o: &Opts) -> Result<(), String> {
     let secs = t.elapsed().as_secs_f64();
     println!("{a} vs {b}: {} hands (seed {})", s.hands(), o.seed);
     println!("  {a}: {}", describe(&s));
-    println!("  showdowns: {:.1}%", 100.0 * s.showdowns as f64 / s.hands() as f64);
+    println!(
+        "  showdowns: {:.1}%",
+        100.0 * s.showdowns as f64 / s.hands() as f64
+    );
     let verdict = if s.bb_per_100().abs() <= s.ci95() {
         "not significant at 95%: play more hands".to_string()
     } else if s.bb_per_100() > 0.0 {
@@ -96,7 +105,10 @@ fn round_robin(o: &Opts) -> Result<(), String> {
                 print!("  {:>16}", "—");
                 continue;
             }
-            let (mut ba, mut bb) = (make(a, o.seed ^ i as u64)?, make(b, o.seed ^ (j as u64) << 8)?);
+            let (mut ba, mut bb) = (
+                make(a, o.seed ^ i as u64)?,
+                make(b, o.seed ^ (j as u64) << 8)?,
+            );
             let s = play_match(&cfg, ba.as_mut(), bb.as_mut(), o.deals, o.seed);
             totals[i] += s.bb_per_100();
             print!("  {:>+9.1} ±{:>5.1}", s.bb_per_100(), s.ci95());
@@ -107,7 +119,12 @@ fn round_robin(o: &Opts) -> Result<(), String> {
     let mut order: Vec<usize> = (0..names.len()).collect();
     order.sort_by(|&x, &y| totals[y].total_cmp(&totals[x]));
     for (rank, i) in order.into_iter().enumerate() {
-        println!("  {}. {:w$} {:+8.1}", rank + 1, names[i], totals[i] / (names.len() - 1) as f64);
+        println!(
+            "  {}. {:w$} {:+8.1}",
+            rank + 1,
+            names[i],
+            totals[i] / (names.len() - 1) as f64
+        );
     }
     Ok(())
 }
@@ -128,7 +145,13 @@ fn bench(o: &Opts) {
 
 fn run() -> Result<(), String> {
     let o = parse_args()?;
-    match o.positional.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    match o
+        .positional
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         ["list"] => {
             for n in bots::NAMES {
                 println!("{n}");

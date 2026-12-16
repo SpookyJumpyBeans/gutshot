@@ -35,8 +35,12 @@ impl Card {
         if b.len() != 2 {
             return None;
         }
-        let rank = RANK_CHARS.iter().position(|&c| c == b[0].to_ascii_uppercase())?;
-        let suit = SUIT_CHARS.iter().position(|&c| c == b[1].to_ascii_lowercase())?;
+        let rank = RANK_CHARS
+            .iter()
+            .position(|&c| c == b[0].to_ascii_uppercase())?;
+        let suit = SUIT_CHARS
+            .iter()
+            .position(|&c| c == b[1].to_ascii_lowercase())?;
         Some(Card::new(rank as u8, suit as u8))
     }
 }

@@ -56,7 +56,9 @@ pub struct TightAggro {
 
 impl TightAggro {
     pub fn new(seed: u64) -> TightAggro {
-        TightAggro { rng: Rng::new(seed) }
+        TightAggro {
+            rng: Rng::new(seed),
+        }
     }
 }
 

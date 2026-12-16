@@ -49,7 +49,11 @@ pub struct Config {
 impl Default for Config {
     /// 50/100 blinds, 100 big blinds deep.
     fn default() -> Self {
-        Config { small_blind: 50, big_blind: 100, stack: 10_000 }
+        Config {
+            small_blind: 50,
+            big_blind: 100,
+            stack: 10_000,
+        }
     }
 }
 
@@ -110,8 +114,18 @@ pub trait Bot {
 }
 
 /// Maps any requested action to the closest legal one.
-pub fn normalize(a: Action, to_call: u32, min_raise: u32, max_raise: u32, can_raise: bool) -> Action {
-    let passive = if to_call == 0 { Action::Check } else { Action::Call };
+pub fn normalize(
+    a: Action,
+    to_call: u32,
+    min_raise: u32,
+    max_raise: u32,
+    can_raise: bool,
+) -> Action {
+    let passive = if to_call == 0 {
+        Action::Check
+    } else {
+        Action::Call
+    };
     match a {
         Action::Fold if to_call == 0 => Action::Check,
         Action::Fold => Action::Fold,
@@ -147,7 +161,11 @@ pub fn play_hand(cfg: &Config, bots: [&mut dyn Bot; 2], deck: &mut Deck) -> Hand
     let mut raises = [0u32; 2];
     let mut history = Vec::with_capacity(16);
 
-    let mut chips = Chips { stack: [cfg.stack; 2], committed: [0; 2], contributed: [0; 2] };
+    let mut chips = Chips {
+        stack: [cfg.stack; 2],
+        committed: [0; 2],
+        contributed: [0; 2],
+    };
     chips.pay(0, cfg.small_blind);
     chips.pay(1, cfg.big_blind);
 
@@ -178,7 +196,9 @@ pub fn play_hand(cfg: &Config, bots: [&mut dyn Bot; 2], deck: &mut Deck) -> Hand
                 break;
             }
 
-            let to_call = chips.committed[o].saturating_sub(chips.committed[p]).min(chips.stack[p]);
+            let to_call = chips.committed[o]
+                .saturating_sub(chips.committed[p])
+                .min(chips.stack[p]);
             let max_raise = chips.committed[p] + chips.stack[p];
             let min_raise = (chips.committed[o] + last_raise).min(max_raise);
             let can_raise = chips.stack[o] > 0 && max_raise > chips.committed[o];
@@ -203,12 +223,24 @@ pub fn play_hand(cfg: &Config, bots: [&mut dyn Bot; 2], deck: &mut Deck) -> Hand
                 history: &history,
             };
             let action = normalize(bots[p].act(&view), to_call, min_raise, max_raise, can_raise);
-            history.push(Event { seat: p, street, action });
+            history.push(Event {
+                seat: p,
+                street,
+                action,
+            });
 
             match action {
                 Action::Fold => {
                     return finish(
-                        o, &chips.contributed, false, Some(p), hole, board, board_shown, raises, history,
+                        o,
+                        &chips.contributed,
+                        false,
+                        Some(p),
+                        hole,
+                        board,
+                        board_shown,
+                        raises,
+                        history,
                         &mut bots,
                     );
                 }
@@ -230,14 +262,29 @@ pub fn play_hand(cfg: &Config, bots: [&mut dyn Bot; 2], deck: &mut Deck) -> Hand
     }
 
     // Showdown.
-    let r0 = evaluate(&[hole[0][0], hole[0][1], board[0], board[1], board[2], board[3], board[4]]);
-    let r1 = evaluate(&[hole[1][0], hole[1][1], board[0], board[1], board[2], board[3], board[4]]);
+    let r0 = evaluate(&[
+        hole[0][0], hole[0][1], board[0], board[1], board[2], board[3], board[4],
+    ]);
+    let r1 = evaluate(&[
+        hole[1][0], hole[1][1], board[0], board[1], board[2], board[3], board[4],
+    ]);
     let winner = match r0.cmp(&r1) {
         std::cmp::Ordering::Greater => 0,
         std::cmp::Ordering::Less => 1,
         std::cmp::Ordering::Equal => 2, // split
     };
-    finish(winner, &chips.contributed, true, None, hole, board, 5, raises, history, &mut bots)
+    finish(
+        winner,
+        &chips.contributed,
+        true,
+        None,
+        hole,
+        board,
+        5,
+        raises,
+        history,
+        &mut bots,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -260,8 +307,16 @@ fn finish(
         1 => [-at_stake, at_stake],
         _ => [0, 0],
     };
-    let result =
-        HandResult { delta, showdown, folded, hole, board, board_shown, raises, history };
+    let result = HandResult {
+        delta,
+        showdown,
+        folded,
+        hole,
+        board,
+        board_shown,
+        raises,
+        history,
+    };
     bots[0].hand_end(0, &result);
     bots[1].hand_end(1, &result);
     result
@@ -308,7 +363,10 @@ mod tests {
 
     #[test]
     fn small_raise_is_clamped_to_min_raise() {
-        let r = play(vec![Action::Raise(101), Action::Fold], vec![Action::Raise(0)]);
+        let r = play(
+            vec![Action::Raise(101), Action::Fold],
+            vec![Action::Raise(0)],
+        );
         assert_eq!(r.history[0].action, Action::Raise(200));
         // Min re-raise is to 200 + 100 = 300.
         assert_eq!(r.history[1].action, Action::Raise(300));
@@ -353,7 +411,11 @@ mod tests {
             assert!(r.delta[0].abs() <= 10_000);
             // Nobody acts twice in a row on the same street.
             for w in r.history.windows(2) {
-                assert!(w[0].seat != w[1].seat || w[0].street != w[1].street, "{:?}", r.history);
+                assert!(
+                    w[0].seat != w[1].seat || w[0].street != w[1].street,
+                    "{:?}",
+                    r.history
+                );
             }
         }
     }

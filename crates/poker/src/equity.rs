@@ -43,7 +43,13 @@ pub fn equity(hole: [Card; 2], board: &[Card], samples: u32, rng: &mut Rng) -> f
             theirs[2 + board.len() + i] = c;
         }
         let (a, b) = (evaluate(&mine), evaluate(&theirs));
-        score += if a > b { 2 } else if a == b { 1 } else { 0 };
+        score += if a > b {
+            2
+        } else if a == b {
+            1
+        } else {
+            0
+        };
     }
     score as f64 / (2 * samples) as f64
 }

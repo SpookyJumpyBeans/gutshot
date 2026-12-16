@@ -55,9 +55,18 @@ impl MatchStats {
 }
 
 /// Plays `deals` duplicate deals (2 × `deals` hands) between `a` and `b`.
-pub fn play_match(cfg: &Config, a: &mut dyn Bot, b: &mut dyn Bot, deals: u64, seed: u64) -> MatchStats {
+pub fn play_match(
+    cfg: &Config,
+    a: &mut dyn Bot,
+    b: &mut dyn Bot,
+    deals: u64,
+    seed: u64,
+) -> MatchStats {
     let mut rng = Rng::new(seed);
-    let mut stats = MatchStats { big_blind: cfg.big_blind, ..Default::default() };
+    let mut stats = MatchStats {
+        big_blind: cfg.big_blind,
+        ..Default::default()
+    };
     for _ in 0..deals {
         let deck = Deck::shuffled(&mut rng);
         let first = play_hand(cfg, [&mut *a, &mut *b], &mut deck.clone());
@@ -78,7 +87,13 @@ mod tests {
     #[test]
     fn identical_deterministic_bots_tie_exactly() {
         // Duplicate dealing makes a mirror match a perfect zero.
-        let s = play_match(&Config::default(), &mut CallingStation, &mut CallingStation, 2_000, 1);
+        let s = play_match(
+            &Config::default(),
+            &mut CallingStation,
+            &mut CallingStation,
+            2_000,
+            1,
+        );
         assert_eq!(s.net, 0);
         let s = play_match(&Config::default(), &mut Maniac, &mut Maniac, 2_000, 1);
         assert_eq!(s.net, 0);
@@ -86,8 +101,20 @@ mod tests {
 
     #[test]
     fn same_seed_same_result() {
-        let r1 = play_match(&Config::default(), &mut Maniac, &mut CallingStation, 500, 42);
-        let r2 = play_match(&Config::default(), &mut Maniac, &mut CallingStation, 500, 42);
+        let r1 = play_match(
+            &Config::default(),
+            &mut Maniac,
+            &mut CallingStation,
+            500,
+            42,
+        );
+        let r2 = play_match(
+            &Config::default(),
+            &mut Maniac,
+            &mut CallingStation,
+            500,
+            42,
+        );
         assert_eq!(r1.net, r2.net);
     }
 }
