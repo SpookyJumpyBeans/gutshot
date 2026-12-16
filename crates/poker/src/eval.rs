@@ -106,8 +106,8 @@ pub fn evaluate(cards: &[Card]) -> HandRank {
 
     // Group ranks by multiplicity, highest rank first.
     let (mut quads, mut trips, mut pairs) = (0u16, 0u16, 0u16);
-    for r in 0..13 {
-        match counts[r] {
+    for (r, &n) in counts.iter().enumerate() {
+        match n {
             4 => quads |= 1 << r,
             3 => trips |= 1 << r,
             2 => pairs |= 1 << r,
