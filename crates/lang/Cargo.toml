@@ -1,0 +1,15 @@
+[package]
+name = "gutshot-lang"
+description = "Lexer, parser and compiler for the Gutshot poker bot language"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "lang"
+
+[[bin]]
+name = "gutshot"
+path = "src/main.rs"
+
+[dependencies]
