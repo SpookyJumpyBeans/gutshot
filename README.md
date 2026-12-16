@@ -37,8 +37,9 @@ is heap-allocated, so compiled bots are tiny and need no garbage collector.
 | Poker engine (hand evaluator, betting, showdown) | done |
 | Duplicate-deal match runner with confidence intervals | done |
 | `arena` CLI | done |
-| Lexer and parser | next |
-| Type checker | planned |
+| Lexer and parser with error recovery | done |
+| `gutshot` CLI (`check`, `ast`) | done |
+| Type checker | next |
 | WebAssembly code generator | planned |
 | Browser playground | planned |
 | CFR-solved reference bot and exploitability score | planned |
@@ -52,6 +53,7 @@ cargo test
 cargo run --release -p gutshot-arena -- tight-aggro calling-station --deals 20000
 cargo run --release -p gutshot-arena -- round-robin --deals 3000
 cargo run --release -p gutshot-arena -- bench
+cargo run -p gutshot-lang -- check examples/*.gut
 ```
 
 Example output:
@@ -62,6 +64,35 @@ tight-aggro vs calling-station: 40000 hands (seed 1)
   showdowns: 73.2%
   result: tight-aggro wins
 ```
+
+## Error messages
+
+The parser reports every mistake in a file at once, in source order, with
+hints for habits carried over from other languages:
+
+```
+error: expected `{` after the condition, found `=`
+ --> examples/broken/typos.gut:6:18
+  |
+6 |     if s.to_call = 0 { Call } else { Fold }
+  |                  ^ use `==` to compare
+
+error: unexpected `&&`
+  --> examples/broken/typos.gut:10:17
+   |
+10 |     s.pot > 100 && s.stack > 100
+   |                 ^^ use `and`
+
+error: `else if` is written `elif` in Gutshot
+  --> examples/broken/typos.gut:14:27
+   |
+14 |     if s.pot > 0 { Call } else if s.pot == 0 { Fold }
+   |                           ^^^^^^^ use `elif`
+```
+
+After an error the parser resumes at the next `fn` or `var`, and the lexer
+substitutes the intended keyword for `&&`, `||` and `!`, so one mistake never
+produces a cascade of follow-on errors.
 
 ## How matches are scored
 
@@ -87,7 +118,10 @@ score exactly 0, and results are reported in big blinds per 100 hands with a
 
 ```
 crates/poker   engine: cards, evaluator, equity, game, reference bots, matches
-crates/arena   command-line runner
+crates/arena   command-line match runner
+crates/lang    lexer, parser, diagnostics and the `gutshot` CLI
+examples       example bots (`broken/` holds deliberate mistakes)
+assets         banner, logo and the script that draws them
 SPEC.md        language specification
 ```
 
