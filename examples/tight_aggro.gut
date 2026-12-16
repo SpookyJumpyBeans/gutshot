@@ -1,0 +1,15 @@
+// Plays premium starting hands and bets when its equity beats the price.
+// The same strategy as the `tight-aggro` reference bot in crates/poker.
+bot TightAggro {
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    match s.street {
+      Preflop => if s.hand.is_pair or s.hand.high >= Q { Raise(3bb) } else { Fold }
+      _ => {
+        if eq > pot_odds(s) + 0.1 { Raise(s.pot / 2) }
+        elif eq > pot_odds(s) { Call }
+        else { Fold }
+      }
+    }
+  }
+}

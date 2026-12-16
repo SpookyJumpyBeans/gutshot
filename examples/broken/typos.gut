@@ -1,0 +1,16 @@
+// Deliberately broken: shows the compiler's error messages.
+bot Typos {
+  var count = 0
+
+  fn act(s: State) -> Action {
+    if s.to_call = 0 { Call } else { Fold }
+  }
+
+  fn helper(s: State) -> Bool {
+    s.pot > 100 && s.stack > 100
+  }
+
+  fn other(s: State) -> Action {
+    if s.pot > 0 { Call } else if s.pot == 0 { Fold }
+  }
+}

@@ -1,0 +1,13 @@
+// Short-stack strategy: shove with any pair or an ace, otherwise fold.
+bot PushFold {
+  fn shove_worthy(s: State) -> Bool {
+    s.hand.is_pair or s.hand.high == A or (s.hand.suited and s.hand.gap <= 1)
+  }
+
+  fn act(s: State) -> Action {
+    match s.street {
+      Preflop => if shove_worthy(s) { Raise(s.max_raise) } else { Fold }
+      _ => Call
+    }
+  }
+}
