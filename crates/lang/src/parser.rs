@@ -21,6 +21,18 @@ pub struct Parser {
     pos: usize,
 }
 
+/// Parses a whole program. On failure, returns every error found: the parser
+/// resynchronises at the next `fn` or `var` after an error, so one typo does
+/// not hide the problems after it.
+pub fn parse(src: &str) -> Result<Program, Vec<Diagnostic>> {
+    let (toks, mut diags) = lex(src);
+    let program = Parser::new(toks).parse_program(&mut diags);
+    match program {
+        Some(p) if diags.is_empty() => Ok(p),
+        _ => Err(diags),
+    }
+}
+
 /// Parses a single expression (used by tests and tools).
 pub fn parse_expression(src: &str) -> Result<Expr, Vec<Diagnostic>> {
     let (toks, diags) = lex(src);
@@ -519,6 +531,149 @@ impl Parser {
     }
 }
 
+impl Parser {
+    // -- Items ----------------------------------------------------------------
+
+    fn parse_program(&mut self, diags: &mut Vec<Diagnostic>) -> Option<Program> {
+        let start = self.tok().span;
+        if *self.peek() != Tok::Bot {
+            diags.push(
+                self.unexpected("`bot`")
+                    .with_note("a program is a single `bot Name { ... }` block"),
+            );
+            return None;
+        }
+        self.bump();
+        let name = match self.ident("a bot name") {
+            Ok(n) => n,
+            Err(d) => {
+                diags.push(d);
+                return None;
+            }
+        };
+        if let Err(d) = self.expect(Tok::LBrace) {
+            diags.push(d);
+            return None;
+        }
+
+        let mut vars = Vec::new();
+        let mut fns = Vec::new();
+        let mut recovered = false;
+        let end = loop {
+            let item = match self.peek() {
+                Tok::RBrace => break self.bump().span,
+                Tok::Eof => {
+                    // After recovery the closing `}` may have been skipped, so
+                    // only report an unclosed bot when parsing was clean.
+                    if !recovered {
+                        diags.push(
+                            Diagnostic::error("unclosed bot", name.span)
+                                .with_label("this bot's `{` is never closed"),
+                        );
+                    }
+                    break self.tok().span;
+                }
+                Tok::Var => self.parse_var().map(|v| vars.push(v)),
+                Tok::Fn => self.parse_fn().map(|f| fns.push(f)),
+                _ => Err(self
+                    .unexpected("`fn` or `var`")
+                    .with_note("a bot contains only `var` declarations and `fn` definitions")),
+            };
+            if let Err(d) = item {
+                diags.push(d);
+                self.recover();
+                recovered = true;
+            }
+        };
+
+        if *self.peek() != Tok::Eof {
+            diags.push(
+                Diagnostic::error(
+                    format!("unexpected {} after the bot", self.peek()),
+                    self.tok().span,
+                )
+                .with_note("a file contains exactly one bot"),
+            );
+        }
+        Some(Program {
+            bot: Bot {
+                name,
+                vars,
+                fns,
+                span: start.to(end),
+            },
+        })
+    }
+
+    /// Skips ahead to the next item keyword. `fn` and `var` only ever start
+    /// items, so they are safe places to resume.
+    fn recover(&mut self) {
+        self.bump();
+        while !matches!(self.peek(), Tok::Fn | Tok::Var | Tok::Eof) {
+            self.bump();
+        }
+    }
+
+    fn parse_var(&mut self) -> PResult<VarDecl> {
+        let start = self.bump().span;
+        let name = self.ident("a variable name")?;
+        if *self.peek() != Tok::Colon {
+            return Err(self.unexpected("`:`").with_note(format!(
+                "bot vars need a type, e.g. `var {}: Int = 0`",
+                name.name
+            )));
+        }
+        self.bump();
+        let ty = self.type_name()?;
+        self.expect(Tok::Assign)?;
+        let init = self.parse_expr()?;
+        let span = start.to(init.span);
+        Ok(VarDecl {
+            name,
+            ty,
+            init,
+            span,
+        })
+    }
+
+    fn parse_fn(&mut self) -> PResult<FnDecl> {
+        let start = self.bump().span;
+        let name = self.ident("a function name")?;
+        self.expect(Tok::LParen)?;
+        let mut params = Vec::new();
+        while *self.peek() != Tok::RParen {
+            let pname = self.ident("a parameter name")?;
+            if *self.peek() != Tok::Colon {
+                return Err(self.unexpected("`:`").with_note(format!(
+                    "parameters need a type, e.g. `{}: State`",
+                    pname.name
+                )));
+            }
+            self.bump();
+            let ty = self.type_name()?;
+            params.push(Param { name: pname, ty });
+            if !self.eat(&Tok::Comma) {
+                break;
+            }
+        }
+        self.expect(Tok::RParen)?;
+        let ret = if self.eat(&Tok::Arrow) {
+            Some(self.type_name()?)
+        } else {
+            None
+        };
+        let body = self.parse_block()?;
+        let span = start.to(body.span);
+        Ok(FnDecl {
+            name,
+            params,
+            ret,
+            body,
+            span,
+        })
+    }
+}
+
 fn pattern_span(p: &Pattern) -> Span {
     match p {
         Pattern::Wildcard(s) | Pattern::Bool(_, s) => *s,
@@ -651,5 +806,78 @@ mod tests {
             &src[e.span.start as usize..e.span.end as usize],
             "foo(1, 2) + bar"
         );
+    }
+}
+
+#[cfg(test)]
+mod program_tests {
+    use super::*;
+
+    const TIGHT_AGGRO: &str = r#"
+bot TightAggro {
+  var opp_raises: Int = 0
+  var hands: Int = 0
+
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    match s.street {
+      Preflop => if s.hand.is_pair or s.hand.high >= Q { Raise(3bb) } else { Fold }
+      _ => {
+        if eq > pot_odds(s) + 0.1 { Raise(s.pot / 2) }
+        elif eq > pot_odds(s) { Call }
+        else { Fold }
+      }
+    }
+  }
+
+  fn on_hand_end(r: Result) {
+    hands = hands + 1
+    opp_raises = opp_raises + r.opp_raises
+  }
+}
+"#;
+
+    #[test]
+    fn parses_the_spec_example() {
+        let p = parse(TIGHT_AGGRO).unwrap();
+        assert_eq!(p.bot.name.name, "TightAggro");
+        assert_eq!(p.bot.vars.len(), 2);
+        let names: Vec<_> = p.bot.fns.iter().map(|f| f.name.name.as_str()).collect();
+        assert_eq!(names, ["act", "on_hand_end"]);
+        assert_eq!(p.bot.fns[0].ret.as_ref().unwrap().name, "Action");
+        assert!(p.bot.fns[1].ret.is_none());
+        assert_eq!(p.bot.fns[1].body.stmts.len(), 2);
+    }
+
+    #[test]
+    fn reports_errors_in_several_functions_at_once() {
+        let src = "bot B {\n  fn a() -> Int { 1 + }\n  fn b() -> Int { let = 2 }\n  fn c() -> Int { 3 }\n}";
+        let errs = parse(src).unwrap_err();
+        assert_eq!(errs.len(), 2, "{errs:#?}");
+        assert!(errs[0].message.starts_with("expected an expression"));
+        assert!(errs[1].message.starts_with("expected a variable name"));
+    }
+
+    #[test]
+    fn item_level_errors() {
+        let first = |src: &str| parse(src).unwrap_err().remove(0);
+
+        let d = first("fn act() {}");
+        assert_eq!(d.message, "expected `bot`, found `fn`");
+
+        let d = first("bot B {\n  let x = 1\n}");
+        assert_eq!(d.message, "expected `fn` or `var`, found `let`");
+
+        let d = first("bot B {\n  var n = 0\n}");
+        assert!(d.notes[0].contains("var n: Int = 0"));
+
+        let d = first("bot B {\n  fn act(s) {}\n}");
+        assert!(d.notes[0].contains("s: State"));
+
+        let d = first("bot B {\n  fn act() {}\n");
+        assert_eq!(d.message, "unclosed bot");
+
+        let d = first("bot A {}\nbot B {}");
+        assert_eq!(d.message, "unexpected `bot` after the bot");
     }
 }
