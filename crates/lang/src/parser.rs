@@ -483,7 +483,7 @@ impl Parser {
                 _ => {}
             }
             let pat = self.parse_pattern()?;
-            let pat_span = pattern_span(&pat);
+            let pat_span = pat.span();
             self.expect(Tok::FatArrow)?;
             let body = self.parse_expr()?;
             let span = pat_span.to(body.span);
@@ -672,14 +672,6 @@ impl Parser {
             body,
             span,
         })
-    }
-}
-
-fn pattern_span(p: &Pattern) -> Span {
-    match p {
-        Pattern::Wildcard(s) | Pattern::Bool(_, s) => *s,
-        Pattern::Name(n) => n.span,
-        Pattern::Variant(n, b) => b.as_ref().map_or(n.span, |b| n.span.to(b.span)),
     }
 }
 

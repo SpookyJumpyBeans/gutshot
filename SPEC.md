@@ -178,6 +178,40 @@ Each program compiles to a Wasm module exporting:
 
 The module has no memory export unless a future version needs one.
 
+## 8. Static checks
+
+The type checker runs after parsing and, like the parser, reports every error
+in a file at once. Besides the typing rules above, it enforces:
+
+- `act` must be `fn act(s: State) -> Action` (any parameter
+  name). `on_hand_end`, if present, takes one `Result` and returns nothing.
+  Only the arena calls them; other functions cannot.
+- Functions, vars, parameters, locals, loop variables and match
+  bindings start with a lowercase letter. A helper cannot take the name of a
+  built-in function or of a bot var. A `let` may shadow an earlier name.
+- Bot vars hold `Int`, `Float`, `Bool`, `Rank`, `Suit`, `Street` or
+  `Action`, and start as a literal or a named constant: `0`, `-1`, `0.5`,
+  `true`, `Q`, `Fold`. A big-blind literal is not a constant here, because the
+  big blind is set by the match.
+- Only bot vars can be assigned. Parameters, `let` bindings, loop
+  variables and match bindings are read-only.
+- A statement cannot produce a value that is thrown away:
+  `if c { Raise(10) }` on its own line would do nothing, so it is an
+  error. Write `return Raise(10)` to leave early. A call to a helper
+  function is exempt, since it may be made for its effect on bot vars.
+- A block that always reaches `return` fits wherever a value
+  is expected, so `let x = if c { 3 } else { return Fold }` is valid.
+- `%` takes `Int` only. `==` and `!=` work on any type except
+  the records (`Hand`, `Board`, `State`, `Result`). `<`, `<=`, `>`, `>=` work
+  on `Int`, `Float` and `Rank`.
+- Every `match` arm must be reachable: a repeated pattern, or any arm
+  after `_`, is an error. A missing case is reported by name.
+- The call graph between helpers must be acyclic; a cycle is
+  reported once, with its path (`a -> b -> a`). `for` bounds are integer
+  literals and the end bound is at most 1000.
+- `board.get(i)` takes an integer literal from 0 to 4, or a
+  loop variable whose range lies within `0..5`.
+
 ## Not in v0.1 (ideas for later)
 
 Arrays, user-defined records and enums, string output for debugging, multiway

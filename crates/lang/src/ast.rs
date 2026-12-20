@@ -179,6 +179,16 @@ pub enum Pattern {
     Variant(Ident, Option<Ident>),
 }
 
+impl Pattern {
+    pub fn span(&self) -> Span {
+        match self {
+            Pattern::Wildcard(s) | Pattern::Bool(_, s) => *s,
+            Pattern::Name(n) => n.span,
+            Pattern::Variant(n, b) => b.as_ref().map_or(n.span, |b| n.span.to(b.span)),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // S-expression printing.
 

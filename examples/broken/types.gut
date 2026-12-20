@@ -1,0 +1,21 @@
+// Deliberately broken: parses cleanly, but fails type checking.
+bot Mistakes {
+  var hands: Int = 0
+
+  fn aggression(r: Result) -> Float {
+    r.opp_raises / hands * 1.5
+  }
+
+  fn act(s: State) -> Action {
+    if equity(s.hand, s.board) > 0.8 { Raise(s.pot) }
+    match s.street {
+      Preflop => if s.hand.hi >= Q { Call } else { Fold }
+      Flop => Call
+    }
+  }
+
+  fn on_hand_end(r: Result) {
+    hands = hands + 1
+    wins = wins + r.won
+  }
+}

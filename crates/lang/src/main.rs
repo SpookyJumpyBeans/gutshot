@@ -1,18 +1,19 @@
 //! `gutshot`: the Gutshot compiler driver.
 //!
 //! ```text
-//! gutshot check <file.gut>...   parse files and report errors
+//! gutshot check <file.gut>...   parse and type-check files, report errors
 //! gutshot ast <file.gut>        print the syntax tree
 //! ```
 
-use lang::diag::render_all;
+use lang::ast::Program;
+use lang::diag::{render_all, Diagnostic};
 use lang::parser::parse;
 use std::io::IsTerminal;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage:
-  gutshot check <file.gut>...   parse files and report errors
+  gutshot check <file.gut>...   parse and type-check files, report errors
   gutshot ast <file.gut>        print the syntax tree";
 
 fn colorize(report: &str) -> String {
@@ -32,8 +33,9 @@ fn colorize(report: &str) -> String {
         .join("\n")
 }
 
-/// Parses one file; prints errors and returns the program on success.
-fn load(path: &str) -> Option<lang::ast::Program> {
+/// Runs `front` (parsing, or parsing and checking) on one file. Prints the
+/// errors and returns `None` on failure.
+fn load<T>(path: &str, front: impl Fn(&str) -> Result<T, Vec<Diagnostic>>) -> Option<T> {
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
@@ -41,7 +43,7 @@ fn load(path: &str) -> Option<lang::ast::Program> {
             return None;
         }
     };
-    match parse(&src) {
+    match front(&src) {
         Ok(p) => Some(p),
         Err(diags) => {
             eprintln!("{}", colorize(&render_all(&diags, &src, path)));
@@ -50,6 +52,15 @@ fn load(path: &str) -> Option<lang::ast::Program> {
             None
         }
     }
+}
+
+fn summary(p: &Program) -> String {
+    format!(
+        "bot {}, {} fn, {} var",
+        p.bot.name.name,
+        p.bot.fns.len(),
+        p.bot.vars.len()
+    )
 }
 
 fn main() -> ExitCode {
@@ -63,13 +74,8 @@ fn main() -> ExitCode {
         ["check", files @ ..] if !files.is_empty() => {
             let mut ok = true;
             for f in files {
-                match load(f) {
-                    Some(p) => println!(
-                        "{f}: ok (bot {}, {} fn, {} var)",
-                        p.bot.name.name,
-                        p.bot.fns.len(),
-                        p.bot.vars.len()
-                    ),
+                match load(f, lang::check_source) {
+                    Some((p, _)) => println!("{f}: ok ({})", summary(&p)),
                     None => ok = false,
                 }
             }
@@ -79,7 +85,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
-        ["ast", file] => match load(file) {
+        ["ast", file] => match load(file, parse) {
             Some(p) => {
                 println!("{p}");
                 ExitCode::SUCCESS

@@ -1,7 +1,9 @@
-//! Every bot in `examples/` must parse; every bot in `examples/broken/` must
-//! not.
+//! Every bot in `examples/` must parse and type-check; every bot in
+//! `examples/broken/` must fail with exactly the errors it was written to
+//! show.
 
-use lang::parser::parse;
+use lang::check_source;
+use lang::diag::render_all;
 use std::path::PathBuf;
 
 fn gut_files(dir: &str) -> Vec<PathBuf> {
@@ -19,24 +21,27 @@ fn gut_files(dir: &str) -> Vec<PathBuf> {
 }
 
 #[test]
-fn examples_parse() {
+fn examples_check() {
     for path in gut_files("") {
         let src = std::fs::read_to_string(&path).unwrap();
-        if let Err(diags) = parse(&src) {
-            panic!(
-                "{}",
-                lang::diag::render_all(&diags, &src, &path.display().to_string())
-            );
+        if let Err(diags) = check_source(&src) {
+            panic!("{}", render_all(&diags, &src, &path.display().to_string()));
         }
     }
 }
 
 #[test]
 fn broken_examples_report_every_error() {
+    // typos.gut has one syntax mistake in each of its four items; types.gut
+    // parses but has five type errors.
+    let expected = [("typos.gut", 4), ("types.gut", 5)];
     for path in gut_files("broken") {
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let Some(&(_, want)) = expected.iter().find(|(n, _)| *n == name) else {
+            panic!("add {name} to the expected error counts");
+        };
         let src = std::fs::read_to_string(&path).unwrap();
-        let diags = parse(&src).expect_err("broken example parsed");
-        // typos.gut has one mistake in each of its four items.
-        assert_eq!(diags.len(), 4, "{diags:#?}");
+        let diags = check_source(&src).expect_err("broken example checked");
+        assert_eq!(diags.len(), want, "{name}: {diags:#?}");
     }
 }

@@ -39,8 +39,8 @@ is heap-allocated, so compiled bots are tiny and need no garbage collector.
 | `arena` CLI | done |
 | Lexer and parser with error recovery | done |
 | `gutshot` CLI (`check`, `ast`) | done |
-| Type checker | next |
-| WebAssembly code generator | planned |
+| Type checker | done |
+| WebAssembly code generator | next |
 | Browser playground | planned |
 | CFR-solved reference bot and exploitability score | planned |
 
@@ -94,6 +94,37 @@ After an error the parser resumes at the next `fn` or `var`, and the lexer
 substitutes the intended keyword for `&&`, `||` and `!`, so one mistake never
 produces a cascade of follow-on errors.
 
+A file that parses then goes through the type checker, which also reports
+every error at once. It catches mistakes the parser cannot see:
+
+```
+error: cannot apply `*` to `Int` and `Float`
+ --> examples/broken/types.gut:6:5
+  |
+6 |     r.opp_raises / hands * 1.5
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ `Int` * `Float`
+  = note: there are no implicit conversions: convert the `Int` side with `float(...)`
+
+error: unused value of type `Action`
+  --> examples/broken/types.gut:10:40
+   |
+10 |     if equity(s.hand, s.board) > 0.8 { Raise(s.pot) }
+   |                                        ^^^^^^^^^^^^ this value is never used
+   = note: to leave the function early, write `return` before it
+
+error: `match` does not cover `Turn` or `River`
+  --> examples/broken/types.gut:11:5
+   |
+11 |     match s.street {
+   |     ^^^^^^^^^^^^^^ not every case is handled
+   = note: add an arm for each, or a `_ =>` arm
+```
+
+It also rejects recursion and loops without literal bounds, which is how the
+compiler guarantees that every decision terminates. An expression whose type
+cannot be worked out is skipped by every later check, so an unknown name gets
+one error however often it appears.
+
 ## How matches are scored
 
 Poker results are noisy, so the arena uses **duplicate dealing**: every deck
@@ -119,7 +150,7 @@ score exactly 0, and results are reported in big blinds per 100 hands with a
 ```
 crates/poker   engine: cards, evaluator, equity, game, reference bots, matches
 crates/arena   command-line match runner
-crates/lang    lexer, parser, diagnostics and the `gutshot` CLI
+crates/lang    lexer, parser, type checker, diagnostics and the `gutshot` CLI
 examples       example bots (`broken/` holds deliberate mistakes)
 assets         logo
 SPEC.md        language specification
