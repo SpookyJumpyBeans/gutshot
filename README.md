@@ -5,6 +5,7 @@
     <a href="https://github.com/SpookyJumpyBeans/gutshot/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/SpookyJumpyBeans/gutshot/ci.yml?branch=main&style=for-the-badge&label=build&color=4de3ff&labelColor=0b1a2b&logo=githubactions&logoColor=4de3ff"></a>
     <img alt="Rust stable" src="https://img.shields.io/badge/rust-stable-ffd166?style=for-the-badge&logo=rust&logoColor=ffd166&labelColor=0b1a2b">
     <img alt="Compiles to WebAssembly" src="https://img.shields.io/badge/target-WebAssembly-9ce8cb?style=for-the-badge&logo=webassembly&logoColor=9ce8cb&labelColor=0b1a2b">
+    <a href="https://spookyjumpybeans.github.io/gutshot/"><img alt="Playground" src="https://img.shields.io/badge/playground-live-1bb98e?style=for-the-badge&logo=googlechrome&logoColor=1bb98e&labelColor=0b1a2b"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9ce8cb?style=for-the-badge&logo=opensourceinitiative&logoColor=9ce8cb&labelColor=0b1a2b"></a>
   </p>
 </div>
@@ -12,6 +13,9 @@
 A small, statically typed language for writing poker bots, compiled to
 WebAssembly, with an arena where bots play heads-up No-Limit Hold'em against
 each other.
+
+**[Try it in your browser →](https://spookyjumpybeans.github.io/gutshot/)**
+Write a bot, watch it compile as you type, and play it against the others.
 
 ```gutshot
 bot TightAggro {
@@ -135,10 +139,14 @@ one error however often it appears.
 
 ## Playground
 
-The playground runs entirely in the browser: write a bot, and every edit is
-compiled to WebAssembly as you type, with errors underlined in the editor.
-Play it against the built-in bots and the examples, or against all of them at
-once, and step through the first hands of each match.
+The [playground](https://spookyjumpybeans.github.io/gutshot/) runs entirely
+in the browser: write a bot, and every edit is compiled to WebAssembly as you
+type, with errors underlined in the editor. Play it against the built-in bots
+and the examples, or against all of them at once, and step through the first
+hands of each match.
+
+It is rebuilt and deployed to GitHub Pages on every push to `main`. To run
+it locally:
 
 ```sh
 sh scripts/build-playground.sh
