@@ -6,6 +6,7 @@ pub mod check;
 pub mod diag;
 pub mod lexer;
 pub mod parser;
+pub mod rt;
 pub mod wasm;
 
 /// Parses and type-checks a source file: everything before code generation.
