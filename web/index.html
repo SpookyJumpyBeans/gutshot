@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gutshot playground</title>
+  <meta name="description" content="Write a poker bot in Gutshot, compile it to WebAssembly in your browser, and play it against other bots.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">
+      <img src="logo.svg" alt="" width="28" height="28">
+      <span class="name">Gutshot</span>
+      <span class="tag">playground</span>
+    </a>
+    <nav>
+      <a href="https://github.com/SpookyJumpyBeans/gutshot/blob/main/SPEC.md" target="_blank" rel="noopener">Language spec</a>
+      <a href="https://github.com/SpookyJumpyBeans/gutshot" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="editor-pane" aria-label="Bot source">
+      <div class="toolbar">
+        <label class="field">
+          <span>Load</span>
+          <select id="load">
+            <option value="">Starter bot</option>
+          </select>
+        </label>
+        <span class="hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to play</span>
+      </div>
+
+      <div class="editor">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <div class="code">
+          <pre class="hl" aria-hidden="true"><code id="hl"></code></pre>
+          <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Gutshot source code"></textarea>
+        </div>
+      </div>
+
+      <div class="status" id="status" role="status">Loading compiler…</div>
+      <div class="problems" id="problems" hidden>
+        <ul id="problem-list"></ul>
+        <details>
+          <summary>Full compiler output</summary>
+          <pre id="report"></pre>
+        </details>
+      </div>
+    </section>
+
+    <section class="side" aria-label="Matches">
+      <div class="card">
+        <h2>Play a match</h2>
+        <div class="row">
+          <label class="field grow">
+            <span>Opponent</span>
+            <select id="opponent"></select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">
+            <span>Deals</span>
+            <input id="deals" type="number" min="10" max="20000" step="10" value="1000">
+          </label>
+          <label class="field">
+            <span>Seed</span>
+            <input id="seed" type="number" min="0" max="4294967295" value="1">
+          </label>
+        </div>
+        <div class="row buttons">
+          <button id="play" class="primary" disabled>Play</button>
+          <button id="gauntlet" disabled>Play everyone</button>
+        </div>
+        <p class="note">Each deal is played twice with the seats swapped, so both
+          bots get the same cards. Results are big blinds won per 100 hands,
+          with a 95% confidence interval.</p>
+      </div>
+
+      <div class="card" id="result-card" hidden>
+        <h2 id="result-title">Result</h2>
+        <div class="big">
+          <span id="bb100" class="num"></span>
+          <span class="unit">bb/100</span>
+          <span id="ci" class="ci"></span>
+        </div>
+        <div class="axis" id="axis" aria-hidden="true">
+          <div class="zero"></div>
+          <div class="interval" id="interval"></div>
+          <div class="point" id="point"></div>
+        </div>
+        <p id="verdict" class="verdict"></p>
+        <dl class="facts">
+          <div><dt>Hands</dt><dd id="f-hands"></dd></div>
+          <div><dt>Showdowns</dt><dd id="f-showdowns"></dd></div>
+          <div><dt>Speed</dt><dd id="f-speed"></dd></div>
+        </dl>
+      </div>
+
+      <div class="card" id="gauntlet-card" hidden>
+        <h2>Against everyone</h2>
+        <table class="table">
+          <thead><tr><th>Opponent</th><th class="r">bb/100</th><th></th></tr></thead>
+          <tbody id="gauntlet-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="card" id="hands-card" hidden>
+        <h2>First hands of the match</h2>
+        <p class="note">Hands come in pairs: the same cards dealt twice, with the seats swapped.</p>
+        <ol id="hands" class="hands"></ol>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
