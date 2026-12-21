@@ -368,7 +368,9 @@ function showHands(samples, oppName) {
       } else {
         actions += " · ";
       }
-      const verb = e.action === "raise" ? `raises to ${e.amount.toLocaleString()}` : `${e.action}s`;
+      // "You raise", "calling-station raises".
+      const s = e.seat === me ? "" : "s";
+      const verb = e.action === "raise" ? `raise${s} to ${e.amount.toLocaleString()}` : `${e.action}${s}`;
       actions += `${who(e.seat)} ${verb}`;
     }
     const end =
