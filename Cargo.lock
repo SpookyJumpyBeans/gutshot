@@ -47,6 +47,14 @@ name = "gutshot-poker"
 version = "0.1.0"
 
 [[package]]
+name = "gutshot-web"
+version = "0.1.0"
+dependencies = [
+ "gutshot-lang",
+ "gutshot-poker",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

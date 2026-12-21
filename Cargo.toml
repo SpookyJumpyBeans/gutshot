@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/poker", "crates/arena", "crates/lang"]
+members = ["crates/poker", "crates/arena", "crates/lang", "crates/web"]
 
 [workspace.package]
 version = "0.1.0"
