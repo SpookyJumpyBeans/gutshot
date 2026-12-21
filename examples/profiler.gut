@@ -1,0 +1,53 @@
+// Keeps the statistics a poker HUD shows: how often the opponent folds
+// when bet into, and how often it raises. It bluffs more against players
+// who fold too much, and calls lighter against players who raise a lot.
+bot Profiler {
+  var hands: Int = 0
+  var opp_raises: Int = 0
+  var bets: Int = 0
+  var folds: Int = 0
+  var bet_this_hand: Bool = false
+
+  fn fold_rate() -> Float {
+    if bets < 30 { 0.4 } else { float(folds) / float(bets) }
+  }
+
+  fn aggression() -> Float {
+    if hands < 30 { 0.5 } else { float(opp_raises) / float(hands) }
+  }
+
+  fn bet(amount: Int) -> Action {
+    bet_this_hand = true
+    Raise(amount)
+  }
+
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    // Against a maniac a call needs less equity; against a rock, more.
+    let need = pot_odds(s) + 0.08 - 0.12 * min(aggression(), 1.0)
+    match s.street {
+      Preflop => {
+        if eq > 0.6 { bet(3bb) }
+        elif s.opp_raises == 0 and eq > 0.45 { bet(2.5bb) }
+        elif eq > need { Call }
+        else { Fold }
+      }
+      _ => {
+        if eq > 0.7 { bet(max(s.min_raise, s.pot * 3 / 4)) }
+        elif s.to_call == 0 and random() < fold_rate() - 0.2 { bet(max(s.min_raise, s.pot / 2)) }
+        elif eq > need { Call }
+        else { Fold }
+      }
+    }
+  }
+
+  fn on_hand_end(r: Result) {
+    hands = hands + 1
+    opp_raises = opp_raises + r.opp_raises
+    if bet_this_hand {
+      bets = bets + 1
+      if r.opp_folded { folds = folds + 1 }
+    }
+    bet_this_hand = false
+  }
+}
