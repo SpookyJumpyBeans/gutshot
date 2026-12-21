@@ -29,13 +29,21 @@ use std::cell::RefCell;
 use std::fmt::Write;
 
 /// The example bots, compiled from source in the page.
-pub const EXAMPLES: [(&str, &str); 3] = [
+pub const EXAMPLES: [(&str, &str); 8] = [
     (
         "tight_aggro",
         include_str!("../../../examples/tight_aggro.gut"),
     ),
     ("exploiter", include_str!("../../../examples/exploiter.gut")),
     ("push_fold", include_str!("../../../examples/push_fold.gut")),
+    ("lag", include_str!("../../../examples/lag.gut")),
+    ("balanced", include_str!("../../../examples/balanced.gut")),
+    (
+        "value_bettor",
+        include_str!("../../../examples/value_bettor.gut"),
+    ),
+    ("profiler", include_str!("../../../examples/profiler.gut")),
+    ("trapper", include_str!("../../../examples/trapper.gut")),
 ];
 
 /// How many hands of each match are reported in full.
