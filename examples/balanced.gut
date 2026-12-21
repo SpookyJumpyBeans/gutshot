@@ -1,0 +1,36 @@
+// Borrows two ideas from game-theory-optimal play. Its bluffs are sized so
+// a call breaks even (bluffs make up bet / (pot + 2 * bet) of its bets),
+// and it calls some marginal hands at random so it cannot be bluffed off
+// every hand it does not love. Mixing with random() keeps it hard to read.
+bot Balanced {
+  // The share of bets that should be bluffs at this size.
+  fn bluff_share(pot: Int, bet: Int) -> Float {
+    float(bet) / float(pot + 2 * bet)
+  }
+
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    let price = pot_odds(s)
+    match s.street {
+      Preflop => {
+        if s.opp_raises == 0 {
+          if eq > 0.42 or random() < 0.15 { Raise(2.5bb) } else { Fold }
+        } elif eq > 0.64 or (eq > 0.5 and random() < 0.2) { Raise(s.pot * 2) }
+        elif eq > price - 0.04 { Call }
+        else { Fold }
+      }
+      _ => {
+        let bet = max(s.min_raise, s.pot * 2 / 3)
+        if s.to_call == 0 {
+          if eq > 0.68 { Raise(bet) }
+          // About a third of hands are bluff candidates, a third value bets.
+          elif eq < 0.3 and random() < bluff_share(s.pot, bet) * 2.0 { Raise(bet) }
+          else { Call }
+        } elif eq > 0.82 { Raise(max(s.min_raise, s.to_call * 3)) }
+        elif eq > price { Call }
+        elif eq > price - 0.15 and random() < 0.35 { Call }
+        else { Fold }
+      }
+    }
+  }
+}
