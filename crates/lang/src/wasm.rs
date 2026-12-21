@@ -109,7 +109,7 @@ pub mod op {
     pub const F64_CONVERT_I64_S: u8 = 0xB9;
     /// Prefix for the saturating truncation instructions.
     pub const MISC_PREFIX: u8 = 0xFC;
-    pub const I64_TRUNC_SAT_F64_S: u32 = 7;
+    pub const I64_TRUNC_SAT_F64_S: u32 = 6;
 }
 
 pub fn write_uleb(out: &mut Vec<u8>, mut v: u64) {
@@ -497,6 +497,15 @@ mod tests {
         let mut out = Vec::new();
         c.encode(&mut out);
         assert_eq!(out, [6, 2, 2, 0x7E, 1, 0x7C, 0x0B]);
+    }
+
+    #[test]
+    fn saturating_truncation_is_the_signed_variant() {
+        // 0xFC 6 is i64.trunc_sat_f64_s; 0xFC 7 is the unsigned variant,
+        // which turns every negative float into 0.
+        let mut c = Code::new();
+        c.i64_trunc_sat_f64_s();
+        assert_eq!(c.bytes, [0xFC, 0x06]);
     }
 
     #[test]
