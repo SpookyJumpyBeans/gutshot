@@ -137,6 +137,27 @@ compiler guarantees that every decision terminates. An expression whose type
 cannot be worked out is skipped by every later check, so an unknown name gets
 one error however often it appears.
 
+## Example bots
+
+Each bot in `examples/` plays a known poker style. Their average result in a
+round robin with the four built-in bots (`arena round-robin examples/*.gut`,
+3,000 deals per pairing, seed 1):
+
+| Bot | Style | bb/100 |
+|---|---|---|
+| `trapper` | Slow-plays strong hands, then moves all in on the river | +585 |
+| `value_bettor` | Bets big with good hands and never bluffs | +349 |
+| `profiler` | Tracks how often the opponent folds and raises, and adjusts | +272 |
+| `lag` | Loose-aggressive: raises most buttons and bets most flops | +239 |
+| `exploiter` | Tightens up against aggressive opponents | +204 |
+| `push_fold` | All in before the flop with pairs, aces and suited connectors | +144 |
+| `balanced` | Game-theory style: bluffs sized to the bet, mixed calls | +104 |
+| `tight_aggro` | Strong starting hands only; a port of the Rust `tight-aggro` | -72 |
+
+Every bot here decides from its equity against a random hand, so the field
+calls too much and folds too little. That is why passive value play and
+trapping top the table, while the balanced bot's bluffs mostly get called.
+
 ## Playground
 
 The [playground](https://spookyjumpybeans.github.io/gutshot/) runs entirely
@@ -169,7 +190,7 @@ How it fits together:
 ## Compiling to WebAssembly
 
 `gutshot build` turns a bot into a small WebAssembly module: the examples
-compile to 700–900 bytes. The interface is in [SPEC.md §7](SPEC.md).
+compile to between 680 bytes and 1.1 KB. The interface is in [SPEC.md §7](SPEC.md).
 
 - **No linear memory.** Every Gutshot value fits in one Wasm number: a hand
   is two card bytes packed into an `i32`, a board is up to five 6-bit cards
