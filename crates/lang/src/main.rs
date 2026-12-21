@@ -3,6 +3,7 @@
 //! ```text
 //! gutshot check <file.gut>...   parse and type-check files, report errors
 //! gutshot ast <file.gut>        print the syntax tree
+//! gutshot build <file.gut> [-o out.wasm]   compile to WebAssembly
 //! ```
 
 use lang::ast::Program;
@@ -14,7 +15,9 @@ use std::process::ExitCode;
 const USAGE: &str = "\
 usage:
   gutshot check <file.gut>...   parse and type-check files, report errors
-  gutshot ast <file.gut>        print the syntax tree";
+  gutshot ast <file.gut>        print the syntax tree
+  gutshot build <file.gut> [-o out.wasm]
+                                compile to WebAssembly (default: next to the source)";
 
 fn colorize(report: &str) -> String {
     if !std::io::stderr().is_terminal() {
@@ -84,6 +87,29 @@ fn main() -> ExitCode {
             } else {
                 ExitCode::FAILURE
             }
+        }
+        ["build", file, rest @ ..] => {
+            let out = match rest {
+                [] => std::path::Path::new(file)
+                    .with_extension("wasm")
+                    .to_string_lossy()
+                    .into_owned(),
+                ["-o", out] => out.to_string(),
+                _ => {
+                    eprintln!("{USAGE}");
+                    return ExitCode::from(2);
+                }
+            };
+            let Some((p, checked)) = load(file, lang::check_source) else {
+                return ExitCode::FAILURE;
+            };
+            let bytes = lang::codegen::compile(&p, &checked);
+            if let Err(e) = std::fs::write(&out, &bytes) {
+                eprintln!("error: cannot write {out}: {e}");
+                return ExitCode::FAILURE;
+            }
+            println!("{file} -> {out} ({} bytes, {})", bytes.len(), summary(&p));
+            ExitCode::SUCCESS
         }
         ["ast", file] => match load(file, parse) {
             Some(p) => {
