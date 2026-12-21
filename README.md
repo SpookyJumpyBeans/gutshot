@@ -38,10 +38,12 @@ is heap-allocated, so compiled bots are tiny and need no garbage collector.
 | Duplicate-deal match runner with confidence intervals | done |
 | `arena` CLI | done |
 | Lexer and parser with error recovery | done |
-| `gutshot` CLI (`check`, `ast`) | done |
+| `gutshot` CLI (`check`, `ast`, `build`) | done |
 | Type checker | done |
-| WebAssembly code generator | next |
-| Browser playground | planned |
+| Reference interpreter | done |
+| WebAssembly code generator | done |
+| Compiled bots in the arena | done |
+| Browser playground | next |
 | CFR-solved reference bot and exploitability score | planned |
 
 ## Try it
@@ -54,7 +56,13 @@ cargo run --release -p gutshot-arena -- tight-aggro calling-station --deals 2000
 cargo run --release -p gutshot-arena -- round-robin --deals 3000
 cargo run --release -p gutshot-arena -- bench
 cargo run -p gutshot-lang -- check examples/*.gut
+cargo run -p gutshot-lang -- build examples/tight_aggro.gut
+cargo run --release -p gutshot-arena -- examples/exploiter.gut maniac
+cargo run --release -p gutshot-arena -- round-robin examples/*.gut
 ```
+
+Anywhere the arena takes a bot name it also takes a `.gut` file, compiled on
+the fly, or a `.wasm` module from `gutshot build`.
 
 Example output:
 
@@ -125,6 +133,27 @@ compiler guarantees that every decision terminates. An expression whose type
 cannot be worked out is skipped by every later check, so an unknown name gets
 one error however often it appears.
 
+## Compiling to WebAssembly
+
+`gutshot build` turns a bot into a small WebAssembly module: the examples
+compile to 700–900 bytes. The interface is in [SPEC.md §7](SPEC.md).
+
+- **No linear memory.** Every Gutshot value fits in one Wasm number: a hand
+  is two card bytes packed into an `i32`, a board is up to five 6-bit cards
+  and a length packed into an `i64`, and an action is an `i64` with the raise
+  amount in the high bits. Game state lives in globals.
+- **Cannot trap.** Division by zero gives 0, `MIN / -1` wraps, and `int()`
+  saturates, so a compiled bot never crashes mid-match.
+- **Two imports**, `equity` and `random`, so the host controls all randomness
+  and matches stay reproducible from a seed.
+
+The compiler is tested against a tree-walking reference interpreter: the two
+must return identical actions on thousands of random game states, for the
+examples, for feature-heavy test bots and for 400 randomly generated
+expressions full of edge cases (zero divisors, `MIN`, `-0.0`). Compiled
+`tight_aggro.gut` also wins or loses exactly the same chips, hand for hand,
+as the hand-written Rust `tight-aggro` bot it ports.
+
 ## How matches are scored
 
 Poker results are noisy, so the arena uses **duplicate dealing**: every deck
@@ -142,15 +171,17 @@ score exactly 0, and results are reported in big blinds per 100 hands with a
 - Bots cannot make illegal moves: every action is normalised to the nearest
   legal one (a fold facing no bet becomes a check, raises are clamped to the
   legal range).
-- No dependencies, so the engine compiles unchanged to WebAssembly for the
-  playground.
+- The engine and compiler have no dependencies, so both compile unchanged to
+  WebAssembly for the playground. Only the arena pulls in a Wasm runtime
+  ([wasmi](https://github.com/wasmi-labs/wasmi)) to run compiled bots.
 
 ## Layout
 
 ```
 crates/poker   engine: cards, evaluator, equity, game, reference bots, matches
-crates/arena   command-line match runner
-crates/lang    lexer, parser, type checker, diagnostics and the `gutshot` CLI
+crates/arena   command-line match runner; runs compiled bots on wasmi
+crates/lang    lexer, parser, type checker, interpreter, Wasm code generator,
+               diagnostics and the `gutshot` CLI
 examples       example bots (`broken/` holds deliberate mistakes)
 assets         logo
 SPEC.md        language specification
