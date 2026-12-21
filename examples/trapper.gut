@@ -1,0 +1,29 @@
+// Slow-plays its monsters: just calls with them before the river so a
+// bluffer keeps betting, then moves all in on the river. Medium hands bet
+// for value as usual.
+bot Trapper {
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    let price = pot_odds(s)
+    match s.street {
+      Preflop => {
+        if eq > 0.6 { Call }
+        elif eq > 0.45 and s.opp_raises == 0 { Raise(2.5bb) }
+        elif eq > price { Call }
+        else { Fold }
+      }
+      River => {
+        if eq > 0.8 { Raise(s.max_raise) }
+        elif eq > 0.6 and s.to_call == 0 { Raise(max(s.min_raise, s.pot / 2)) }
+        elif eq > price { Call }
+        else { Fold }
+      }
+      _ => {
+        if eq > 0.8 { Call }
+        elif eq > 0.6 and s.to_call == 0 { Raise(max(s.min_raise, s.pot / 2)) }
+        elif eq > price { Call }
+        else { Fold }
+      }
+    }
+  }
+}
