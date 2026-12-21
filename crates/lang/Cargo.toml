@@ -13,3 +13,6 @@ name = "gutshot"
 path = "src/main.rs"
 
 [dependencies]
+
+[dev-dependencies]
+wasmi = "2"
