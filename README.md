@@ -43,7 +43,7 @@ is heap-allocated, so compiled bots are tiny and need no garbage collector.
 | Reference interpreter | done |
 | WebAssembly code generator | done |
 | Compiled bots in the arena | done |
-| Browser playground | next |
+| Browser playground | done |
 | CFR-solved reference bot and exploitability score | planned |
 
 ## Try it
@@ -133,6 +133,31 @@ compiler guarantees that every decision terminates. An expression whose type
 cannot be worked out is skipped by every later check, so an unknown name gets
 one error however often it appears.
 
+## Playground
+
+The playground runs entirely in the browser: write a bot, and every edit is
+compiled to WebAssembly as you type, with errors underlined in the editor.
+Play it against the built-in bots and the examples, or against all of them at
+once, and step through the first hands of each match.
+
+```sh
+sh scripts/build-playground.sh
+python3 -m http.server -d target/playground 8000   # then open localhost:8000
+```
+
+How it fits together:
+
+- `crates/web` builds the compiler and the poker engine into one Wasm module
+  (about 320 KB) with a plain C-style interface, so the page needs no
+  generated glue code.
+- Each bot you compile becomes its own small Wasm module. The engine calls it
+  through two imports, and the bot's `equity` and `random` imports call back
+  into the engine, so results match the `arena` command exactly for the same
+  seed.
+- Matches run in a Web Worker, so the page stays responsive. Compiled bots
+  play about 7,000 hands per second in the browser; most of that time is the
+  Monte Carlo equity estimate.
+
 ## Compiling to WebAssembly
 
 `gutshot build` turns a bot into a small WebAssembly module: the examples
@@ -182,6 +207,9 @@ crates/poker   engine: cards, evaluator, equity, game, reference bots, matches
 crates/arena   command-line match runner; runs compiled bots on wasmi
 crates/lang    lexer, parser, type checker, interpreter, Wasm code generator,
                diagnostics and the `gutshot` CLI
+crates/web     compiler and engine built for the browser
+web            playground page (HTML, CSS, JavaScript)
+scripts        playground build script
 examples       example bots (`broken/` holds deliberate mistakes)
 assets         logo
 SPEC.md        language specification
