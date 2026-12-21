@@ -11,7 +11,7 @@
 <body>
   <header class="top">
     <a class="brand" href="./">
-      <img src="logo.svg" alt="" width="28" height="28">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M50 5C62 21 91 37 91 58C91 72 81 81 68 81C61 81 55.5 78 52.5 73C53.5 81 57 89 64 95L36 95C43 89 46.5 81 47.5 73C44.5 78 39 81 32 81C19 81 9 72 9 58C9 37 38 21 50 5ZM50 46a10 10 0 1 0 0.001 0Z"/></svg>
       <span class="name">Gutshot</span>
       <span class="tag">playground</span>
     </a>
@@ -74,9 +74,9 @@
           <button id="play" class="primary" disabled>Play</button>
           <button id="gauntlet" disabled>Play everyone</button>
         </div>
-        <p class="note">Each deal is played twice with the seats swapped, so both
-          bots get the same cards. Results are big blinds won per 100 hands,
-          with a 95% confidence interval.</p>
+        <p class="note">Every deal is played twice with the seats swapped, so
+          neither bot gets luckier cards. The score is big blinds won per
+          100 hands, give or take a 95% confidence interval.</p>
       </div>
 
       <div class="card" id="result-card" hidden>
@@ -92,11 +92,8 @@
           <div class="point" id="point"></div>
         </div>
         <p id="verdict" class="verdict"></p>
-        <dl class="facts">
-          <div><dt>Hands</dt><dd id="f-hands"></dd></div>
-          <div><dt>Showdowns</dt><dd id="f-showdowns"></dd></div>
-          <div><dt>Speed</dt><dd id="f-speed"></dd></div>
-        </dl>
+        <p class="facts"><span id="f-hands"></span> hands, <span id="f-showdowns"></span>
+          of them to a showdown, at <span id="f-speed"></span> hands a second.</p>
       </div>
 
       <div class="card" id="gauntlet-card" hidden>

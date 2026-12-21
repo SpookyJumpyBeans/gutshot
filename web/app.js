@@ -328,7 +328,7 @@ function showResult(r, oppName) {
   $("interval").style.left = pos(r.bb100 - ci);
   $("interval").style.width = `${(ci / range) * 100}%`;
   $("point").style.left = pos(r.bb100);
-  $("point").style.background = o === "win" ? "var(--green)" : o === "loss" ? "var(--red)" : "var(--gold)";
+  $("point").style.background = o === "win" ? "var(--green)" : o === "loss" ? "var(--red)" : "var(--amber)";
 
   const verdict = $("verdict");
   verdict.className = `verdict ${o}`;
@@ -338,8 +338,8 @@ function showResult(r, oppName) {
     "Too close to call at 95%: play more deals.";
 
   $("f-hands").textContent = r.hands.toLocaleString();
-  $("f-showdowns").textContent = `${((100 * r.showdowns) / r.hands).toFixed(1)}%`;
-  $("f-speed").textContent = `${Math.round(r.hands / (r.ms / 1000)).toLocaleString()}/s`;
+  $("f-showdowns").textContent = `${Math.round((100 * r.showdowns) / r.hands)}%`;
+  $("f-speed").textContent = Math.round(r.hands / (r.ms / 1000)).toLocaleString();
 }
 
 const STREETS = ["Preflop", "Flop", "Turn", "River"];
