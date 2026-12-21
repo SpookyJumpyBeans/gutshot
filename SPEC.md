@@ -169,14 +169,59 @@ The engine normalises every action so a bot can never make an illegal move:
 
 ## 7. Compilation target
 
-Each program compiles to a Wasm module exporting:
+Each program compiles to one self-contained WebAssembly module. It needs no
+linear memory: every value fits in a single Wasm number.
 
-- `act(...) -> i64` — state fields are passed as parameters; returns a tagged
-  action (`0` fold, `1` call, `2 | amount << 2` raise).
-- `on_hand_end(...)` — if defined.
-- bot `var`s become mutable Wasm globals.
+### 7.1 Value representation
 
-The module has no memory export unless a future version needs one.
+| Type | Wasm | Encoding |
+|---|---|---|
+| `Int` | `i64` | two's complement |
+| `Float` | `f64` | IEEE 754 |
+| `Bool` | `i32` | `0` or `1` |
+| `Rank` | `i32` | `0` (`Two`) … `12` (`A`) |
+| `Suit` | `i32` | `0` Clubs, `1` Diamonds, `2` Hearts, `3` Spades |
+| `Street` | `i32` | `0` Preflop … `3` River |
+| `Card` | `i32` | `rank * 4 + suit`, so `0` is the two of clubs |
+| `Hand` | `i32` | `first_card | second_card << 8` |
+| `Board` | `i64` | bits 0–2: number of cards; card `i` in bits `3 + 6i` to `8 + 6i` |
+| `Action` | `i64` | `0` Fold, `1` Call, `amount << 2 | 2` Raise |
+| `State`, `Result` | `i32` | always `0`; the fields live in globals (see 7.3) |
+
+### 7.2 Arithmetic
+
+- `Int` arithmetic wraps on overflow.
+- `x / 0` and `x % 0` are `0`; `x / -1` is `-x` (wrapping) and `x % -1` is
+  `0`, so integer division never traps.
+- `int(x)` truncates toward zero and saturates: `NaN` becomes `0`, and values
+  beyond the `Int` range become its minimum or maximum.
+- A big-blind literal `kbb` is `int(k * float(big_blind))`.
+
+### 7.3 Interface
+
+Exports:
+
+| export | signature | notes |
+|---|---|---|
+| `init` | `(big_blind: i64)` | called once before the first hand |
+| `act` | `(hand: i32, board: i64, street: i32, pot: i64, to_call: i64, stack: i64, opp_stack: i64, min_raise: i64, max_raise: i64, button: i32, big_blind: i64, opp_raises: i64) -> i64` | returns an `Action` |
+| `on_hand_end` | `(won: i64, showdown: i32, opp_raises: i64, opp_folded: i32)` | only if the bot defines it |
+
+Imports, both from module `env`:
+
+| import | signature |
+|---|---|
+| `equity` | `(hand: i32, board: i64) -> f64` |
+| `random` | `() -> f64` |
+
+There is only ever one `State` (the argument of `act`) and one `Result` (the
+argument of `on_hand_end`), so `act` and `on_hand_end` store their arguments
+in globals on entry, and a field read such as `s.pot` is a global read. A
+`State` or `Result` value itself is the placeholder `0`.
+
+Bot `var`s are mutable globals holding their initial values. `pot_odds` and
+the `Hand`, `Board` and `Card` fields are computed inside the module; only
+`equity` and `random` call the host.
 
 ## 8. Static checks
 
