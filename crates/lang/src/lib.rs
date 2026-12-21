@@ -1,8 +1,9 @@
-//! The Gutshot language: lexer, parser, type checker and (soon) WebAssembly
-//! code generator.
+//! The Gutshot language: lexer, parser, type checker, reference interpreter
+//! and WebAssembly code generator.
 
 pub mod ast;
 pub mod check;
+pub mod codegen;
 pub mod diag;
 pub mod interp;
 pub mod lexer;
@@ -16,4 +17,10 @@ pub fn check_source(src: &str) -> Result<(ast::Program, check::Checked), Vec<dia
     let program = parser::parse(src)?;
     let checked = check::check(&program)?;
     Ok((program, checked))
+}
+
+/// Compiles a source file all the way to the bytes of a Wasm module.
+pub fn compile_source(src: &str) -> Result<Vec<u8>, Vec<diag::Diagnostic>> {
+    let (program, checked) = check_source(src)?;
+    Ok(codegen::compile(&program, &checked))
 }
