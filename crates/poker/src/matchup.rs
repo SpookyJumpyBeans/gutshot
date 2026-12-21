@@ -6,7 +6,7 @@
 //! statistically clear result.
 
 use crate::cards::Deck;
-use crate::game::{play_hand, Bot, Config};
+use crate::game::{play_hand, Bot, Config, HandResult};
 use crate::rng::Rng;
 
 #[derive(Clone, Debug, Default)]
@@ -62,6 +62,19 @@ pub fn play_match(
     deals: u64,
     seed: u64,
 ) -> MatchStats {
+    play_match_observed(cfg, a, b, deals, seed, |_, _| {})
+}
+
+/// [`play_match`], calling `observe(a_seat, result)` after every hand, where
+/// `a_seat` is the seat bot A sat in.
+pub fn play_match_observed(
+    cfg: &Config,
+    a: &mut dyn Bot,
+    b: &mut dyn Bot,
+    deals: u64,
+    seed: u64,
+    mut observe: impl FnMut(usize, &HandResult),
+) -> MatchStats {
     let mut rng = Rng::new(seed);
     let mut stats = MatchStats {
         big_blind: cfg.big_blind,
@@ -71,6 +84,8 @@ pub fn play_match(
         let deck = Deck::shuffled(&mut rng);
         let first = play_hand(cfg, [&mut *a, &mut *b], &mut deck.clone());
         let second = play_hand(cfg, [&mut *b, &mut *a], &mut deck.clone());
+        observe(0, &first);
+        observe(1, &second);
         stats.record(
             first.delta[0] + second.delta[1],
             first.showdown as u64 + second.showdown as u64,
