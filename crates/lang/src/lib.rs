@@ -6,6 +6,7 @@ pub mod check;
 pub mod diag;
 pub mod lexer;
 pub mod parser;
+pub mod wasm;
 
 /// Parses and type-checks a source file: everything before code generation.
 /// On failure, returns every error found, sorted by position.
