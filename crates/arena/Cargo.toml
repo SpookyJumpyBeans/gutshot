@@ -10,4 +10,6 @@ name = "arena"
 path = "src/main.rs"
 
 [dependencies]
+gutshot-lang = { path = "../lang" }
 gutshot-poker = { path = "../poker" }
+wasmi = "2"

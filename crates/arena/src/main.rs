@@ -2,10 +2,13 @@
 //!
 //! ```text
 //! arena <bot-a> <bot-b> [--deals N] [--seed S]   head-to-head match
-//! arena round-robin [--deals N] [--seed S]       every bot vs every bot
+//! arena round-robin [bots...] [--deals N] [--seed S]
+//!                                                every bot vs every bot
 //! arena bench [--deals N]                        engine throughput
 //! arena list                                     available bots
 //! ```
+
+mod gut;
 
 use poker::bots::{self, CallingStation, Maniac};
 use poker::game::Config;
@@ -47,16 +50,62 @@ fn parse_args() -> Result<Opts, String> {
 const USAGE: &str = "\
 usage:
   arena <bot-a> <bot-b> [--deals N] [--seed S]   head-to-head match
-  arena round-robin [--deals N] [--seed S]       every bot vs every bot
+  arena round-robin [bots...] [--deals N] [--seed S]
+                                                 built-in bots, plus any listed,
+                                                 every bot vs every bot
   arena bench [--deals N]                        engine throughput
   arena list                                     available bots
+
+A bot is a built-in name (see `arena list`), a Gutshot source file
+(bot.gut, compiled on the fly) or a compiled module (bot.wasm).
 
 A deal is played twice with seats swapped (duplicate poker),
 so N deals = 2N hands.";
 
 fn make(name: &str, seed: u64) -> Result<Box<dyn poker::game::Bot>, String> {
-    bots::by_name(name, seed)
-        .ok_or_else(|| format!("unknown bot '{name}' (try: {})", bots::NAMES.join(", ")))
+    let bb = Config::default().big_blind;
+    let label = || {
+        std::path::Path::new(name)
+            .file_stem()
+            .map_or(name.to_string(), |s| s.to_string_lossy().into_owned())
+    };
+    let read_err = |e: std::io::Error| format!("cannot read {name}: {e}");
+    if name.ends_with(".gut") {
+        let src = std::fs::read_to_string(name).map_err(read_err)?;
+        let bytes = lang::compile_source(&src).map_err(|d| {
+            let report = lang::diag::render_all(&d, &src, name);
+            format!("{name} does not compile:\n{report}")
+        })?;
+        let bot = gut::GutBot::from_wasm(&label(), &bytes, seed, bb)?;
+        return Ok(Box::new(bot));
+    }
+    if name.ends_with(".wasm") {
+        let bytes = std::fs::read(name).map_err(read_err)?;
+        return Ok(Box::new(gut::GutBot::from_wasm(
+            &label(),
+            &bytes,
+            seed,
+            bb,
+        )?));
+    }
+    bots::by_name(name, seed).ok_or_else(|| {
+        format!(
+            "unknown bot '{name}' (try: {}, or a .gut or .wasm file)",
+            bots::NAMES.join(", ")
+        )
+    })
+}
+
+/// The name a bot is shown under: the file stem for files.
+fn label(name: &str) -> &str {
+    if name.ends_with(".gut") || name.ends_with(".wasm") {
+        std::path::Path::new(name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(name)
+    } else {
+        name
+    }
 }
 
 fn describe(s: &MatchStats) -> String {
@@ -69,6 +118,7 @@ fn head_to_head(a: &str, b: &str, o: &Opts) -> Result<(), String> {
     let t = Instant::now();
     let s = play_match(&cfg, ba.as_mut(), bb.as_mut(), o.deals, o.seed);
     let secs = t.elapsed().as_secs_f64();
+    let (a, b) = (label(a), label(b));
     println!("{a} vs {b}: {} hands (seed {})", s.hands(), o.seed);
     println!("  {a}: {}", describe(&s));
     println!(
@@ -87,19 +137,23 @@ fn head_to_head(a: &str, b: &str, o: &Opts) -> Result<(), String> {
     Ok(())
 }
 
-fn round_robin(o: &Opts) -> Result<(), String> {
+fn round_robin(extra: &[&str], o: &Opts) -> Result<(), String> {
     let cfg = Config::default();
-    let names = bots::NAMES;
+    let names: Vec<&str> = bots::NAMES
+        .iter()
+        .copied()
+        .chain(extra.iter().copied())
+        .collect();
     let mut totals = vec![0.0f64; names.len()];
-    let w = names.iter().map(|n| n.len()).max().unwrap_or(0);
+    let w = names.iter().map(|n| label(n).len()).max().unwrap_or(0);
 
     print!("{:w$}", "");
-    for n in names {
-        print!("  {n:>16}");
+    for n in &names {
+        print!("  {:>16}", label(n));
     }
     println!("   (row's bb/100 vs column)");
     for (i, a) in names.iter().enumerate() {
-        print!("{a:w$}");
+        print!("{:w$}", label(a));
         for (j, b) in names.iter().enumerate() {
             if i == j {
                 print!("  {:>16}", "—");
@@ -122,7 +176,7 @@ fn round_robin(o: &Opts) -> Result<(), String> {
         println!(
             "  {}. {:w$} {:+8.1}",
             rank + 1,
-            names[i],
+            label(names[i]),
             totals[i] / (names.len() - 1) as f64
         );
     }
@@ -158,7 +212,7 @@ fn run() -> Result<(), String> {
             }
         }
         ["bench"] => bench(&o),
-        ["round-robin"] => round_robin(&o)?,
+        ["round-robin", extra @ ..] => round_robin(extra, &o)?,
         [a, b] => head_to_head(a, b, &o)?,
         _ => println!("{USAGE}"),
     }
