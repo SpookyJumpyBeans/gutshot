@@ -1,0 +1,22 @@
+// "Never bluff a calling station." Bets big with good hands, never bluffs,
+// and only calls when the price is right. It wins the most from opponents
+// who call too much and gives little away to the ones who bet too much.
+bot ValueBettor {
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    let price = pot_odds(s)
+    match s.street {
+      Preflop => {
+        if eq > 0.55 { Raise(3bb) }
+        elif eq > price and s.to_call <= 2bb { Call }
+        else { Fold }
+      }
+      _ => {
+        if eq > 0.8 { Raise(max(s.min_raise, s.pot)) }
+        elif eq > 0.6 and s.to_call == 0 { Raise(max(s.min_raise, s.pot * 2 / 3)) }
+        elif eq > price { Call }
+        else { Fold }
+      }
+    }
+  }
+}
