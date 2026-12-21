@@ -1,0 +1,29 @@
+// Loose-aggressive, the style most winning heads-up players use. Blinds
+// come round every hand, so it raises most buttons, makes a small
+// continuation bet on most flops and keeps betting with real equity.
+bot Lag {
+  fn act(s: State) -> Action {
+    let eq = equity(s.hand, s.board)
+    let price = pot_odds(s)
+    match s.street {
+      Preflop => {
+        if s.opp_raises == 0 {
+          // About four hands in five are worth a raise.
+          if eq > 0.40 { Raise(2.5bb) } else { Fold }
+        } elif eq > 0.62 { Raise(s.pot * 2) }
+        elif eq > price { Call }
+        else { Fold }
+      }
+      _ => {
+        if s.to_call == 0 {
+          if eq > 0.65 { Raise(max(s.min_raise, s.pot * 3 / 4)) }
+          elif s.street == Flop { Raise(max(s.min_raise, s.pot / 3)) }
+          elif eq > 0.45 or random() < 0.3 { Raise(max(s.min_raise, s.pot / 2)) }
+          else { Call }
+        } elif eq > 0.75 { Raise(max(s.min_raise, s.to_call * 3)) }
+        elif eq > price { Call }
+        else { Fold }
+      }
+    }
+  }
+}
