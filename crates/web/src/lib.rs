@@ -25,6 +25,7 @@ use poker::equity::{equity as mc_equity, DEFAULT_SAMPLES};
 use poker::game::{Action, Bot, Config, HandResult, Street, View};
 use poker::matchup::play_match_observed;
 use poker::rng::Rng;
+use solver::bot::CfrBot;
 use std::cell::RefCell;
 use std::fmt::Write;
 
@@ -147,7 +148,11 @@ pub fn diagnostics_json(diags: &[Diagnostic], src: &str) -> String {
 /// Lists the built-in bots and the examples, as JSON.
 #[no_mangle]
 pub extern "C" fn catalog() {
-    let builtins: Vec<String> = bots::NAMES.iter().map(|n| json_str(n)).collect();
+    let builtins: Vec<String> = bots::NAMES
+        .iter()
+        .chain(&["cfr"])
+        .map(|n| json_str(n))
+        .collect();
     let examples: Vec<String> = EXAMPLES
         .iter()
         .map(|(n, s)| format!(r#"{{"name":{},"source":{}}}"#, json_str(n), json_str(s)))
@@ -290,13 +295,15 @@ impl Bot for PageBot {
     }
 }
 
-/// A bot named by the page: a built-in index (0 and up) or a compiled bot's
+/// A bot named by the page: an index into the catalog's built-ins (0 and up) or a compiled bot's
 /// slot (-1 for slot 0, -2 for slot 1).
 fn make(id: i32, seed: u64) -> Option<Box<dyn Bot>> {
     if id < 0 {
         let slot = -id - 1;
         HOST.with(|h| h.borrow_mut()[slot_index(slot)] = Rng::new(seed));
         Some(Box::new(PageBot { slot }))
+    } else if id as usize == bots::NAMES.len() {
+        Some(Box::new(CfrBot::new(seed)))
     } else {
         bots::by_name(bots::NAMES.get(id as usize)?, seed)
     }

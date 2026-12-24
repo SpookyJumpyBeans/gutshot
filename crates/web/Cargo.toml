@@ -12,3 +12,4 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 gutshot-lang = { path = "../lang" }
 gutshot-poker = { path = "../poker" }
+gutshot-solver = { path = "../solver" }
