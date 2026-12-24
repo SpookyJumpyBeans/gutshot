@@ -48,7 +48,8 @@ is heap-allocated, so compiled bots are tiny and need no garbage collector.
 | WebAssembly code generator | done |
 | Compiled bots in the arena | done |
 | Browser playground | done |
-| CFR-solved reference bot and exploitability score | planned |
+| CFR solver and the `cfr` bot it trained | done |
+| Exploitability score for any bot | planned |
 
 ## Try it
 
@@ -139,24 +140,71 @@ one error however often it appears.
 
 ## Example bots
 
-Each bot in `examples/` plays a known poker style. Their average result in a
-round robin with the four built-in bots (`arena round-robin examples/*.gut`,
-3,000 deals per pairing, seed 1):
+Each bot in `examples/` plays a known poker style. These are the average
+results of a round robin with the built-in bots
+(`arena round-robin examples/*.gut --deals 3000`, seed 1):
 
 | Bot | Style | bb/100 |
 |---|---|---|
-| `trapper` | Slow-plays strong hands, then moves all in on the river | +585 |
-| `value_bettor` | Bets big with good hands and never bluffs | +349 |
-| `profiler` | Tracks how often the opponent folds and raises, and adjusts | +272 |
-| `lag` | Loose-aggressive: raises most buttons and bets most flops | +239 |
-| `exploiter` | Tightens up against aggressive opponents | +204 |
-| `push_fold` | All in before the flop with pairs, aces and suited connectors | +144 |
-| `balanced` | Game-theory style: bluffs sized to the bet, mixed calls | +104 |
-| `tight_aggro` | Strong starting hands only; a port of the Rust `tight-aggro` | -72 |
+| `trapper` | Slow-plays strong hands, then moves all in on the river | +526 |
+| `value_bettor` | Bets big with good hands and never bluffs | +325 |
+| `profiler` | Tracks how often the opponent folds and raises, and adjusts | +242 |
+| `lag` | Loose-aggressive: raises most buttons and bets most flops | +214 |
+| `exploiter` | Tightens up against aggressive opponents | +172 |
+| `push_fold` | All in before the flop with pairs, aces and suited connectors | +120 |
+| `cfr` (built in) | Near-equilibrium strategy from the [solver](#solver) | +119 |
+| `balanced` | Game-theory style: bluffs sized to the bet, mixed calls | +88 |
+| `tight_aggro` | Strong starting hands only; a port of the Rust `tight-aggro` | -76 |
 
-Every bot here decides from its equity against a random hand, so the field
-calls too much and folds too little. That is why passive value play and
-trapping top the table, while the balanced bot's bluffs mostly get called.
+`cfr` is mid-table, yet it is the only bot that beats every other one. An
+equilibrium strategy is built not to lose to anybody; `trapper` leads the
+average by winning far more from the weakest bots.
+
+## Solver
+
+`crates/solver` computes the `cfr` bot's strategy by playing against itself,
+using Monte Carlo counterfactual regret minimisation, the family of
+algorithms behind the strongest poker programs. It has no dependencies.
+
+**Checked where the answer is known.** Kuhn and Leduc poker are small enough
+to measure the error exactly, and they run through the same code as hold'em.
+After a million iterations (`solve check`):
+
+| Game | Value to first player | Known value | Exploitability |
+|---|---|---|---|
+| Kuhn | -0.0556 | -1/18 = -0.0556 | 0.0009 chips a hand |
+| Leduc | -0.0866 | -0.0856 | 0.0125 chips a hand |
+
+**Hold'em, simplified.** The real game is far too big to solve, so hands are
+grouped into buckets (169 before the flop, 75 on the flop and turn by current
+and final strength, 40 on the river) and bets are limited to a third of the
+pot, three quarters of the pot and all in. That leaves 5,868 decision points
+and 736,245 strategy entries, stored in 368 KB. Training takes about six
+minutes on ten threads:
+
+```sh
+cargo run --release -p gutshot-solver -- check
+cargo run --release -p gutshot-solver -- holdem --threads 10
+```
+
+**How good is it?** An opponent trained specifically to beat it wins 2.4
+bb/100 inside the simplified game, against 1,148 bb/100 for an untrained
+strategy. That is a lower bound, and it says nothing about the full game,
+where opponents may bet any amount. There the bot treats an unknown size as
+one of the nearest sizes it knows. Head to head over 20,000 hands each
+(`arena cfr <bot> --deals 10000`), it beats every bot here:
+
+| Opponent | bb/100 | Opponent | bb/100 |
+|---|---|---|---|
+| `calling-station` | +169 ± 20 | `balanced` | +90 ± 24 |
+| `random` | +144 ± 21 | `exploiter` | +75 ± 22 |
+| `lag` | +132 ± 25 | `tight_aggro` | +56 ± 26 |
+| `profiler` | +130 ± 24 | `value_bettor` | +54 ± 21 |
+| `trapper` | +119 ± 22 | `push_fold` | +48 ± 16 |
+| `maniac` | +95 ± 47 | | |
+
+Its known weak spot is an opponent who keeps making minimum bets, a size it
+never trained on: it wins only 14 ± 13 bb/100 against one.
 
 ## Playground
 
@@ -177,7 +225,7 @@ python3 -m http.server -d target/playground 8000   # then open localhost:8000
 How it fits together:
 
 - `crates/web` builds the compiler and the poker engine into one Wasm module
-  (about 320 KB) with a plain C-style interface, so the page needs no
+  (about 710 KB, half of it the solver's strategy) with a plain C-style interface, so the page needs no
   generated glue code.
 - Each bot you compile becomes its own small Wasm module. The engine calls it
   through two imports, and the bot's `equity` and `random` imports call back
@@ -236,6 +284,7 @@ crates/poker   engine: cards, evaluator, equity, game, reference bots, matches
 crates/arena   command-line match runner; runs compiled bots on wasmi
 crates/lang    lexer, parser, type checker, interpreter, Wasm code generator,
                diagnostics and the `gutshot` CLI
+crates/solver  CFR solver, the trained strategy and the `cfr` bot
 crates/web     compiler and engine built for the browser
 web            playground page (HTML, CSS, JavaScript)
 scripts        playground build script
