@@ -32,6 +32,7 @@ version = "0.1.0"
 dependencies = [
  "gutshot-lang",
  "gutshot-poker",
+ "gutshot-solver",
  "wasmi",
 ]
 
@@ -59,6 +60,7 @@ version = "0.1.0"
 dependencies = [
  "gutshot-lang",
  "gutshot-poker",
+ "gutshot-solver",
 ]
 
 [[package]]

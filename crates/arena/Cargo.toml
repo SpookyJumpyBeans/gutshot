@@ -12,4 +12,5 @@ path = "src/main.rs"
 [dependencies]
 gutshot-lang = { path = "../lang" }
 gutshot-poker = { path = "../poker" }
+gutshot-solver = { path = "../solver" }
 wasmi = "2"

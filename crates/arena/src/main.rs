@@ -88,9 +88,12 @@ fn make(name: &str, seed: u64) -> Result<Box<dyn poker::game::Bot>, String> {
             bb,
         )?));
     }
+    if name == "cfr" {
+        return Ok(Box::new(solver::bot::CfrBot::new(seed)));
+    }
     bots::by_name(name, seed).ok_or_else(|| {
         format!(
-            "unknown bot '{name}' (try: {}, or a .gut or .wasm file)",
+            "unknown bot '{name}' (try: {}, cfr, or a .gut or .wasm file)",
             bots::NAMES.join(", ")
         )
     })
@@ -142,6 +145,7 @@ fn round_robin(extra: &[&str], o: &Opts) -> Result<(), String> {
     let names: Vec<&str> = bots::NAMES
         .iter()
         .copied()
+        .chain(["cfr"])
         .chain(extra.iter().copied())
         .collect();
     let mut totals = vec![0.0f64; names.len()];
@@ -210,6 +214,7 @@ fn run() -> Result<(), String> {
             for n in bots::NAMES {
                 println!("{n}");
             }
+            println!("cfr");
         }
         ["bench"] => bench(&o),
         ["round-robin", extra @ ..] => round_robin(extra, &o)?,
