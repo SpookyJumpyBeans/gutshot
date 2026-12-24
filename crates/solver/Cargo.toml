@@ -1,0 +1,16 @@
+[package]
+name = "gutshot-solver"
+description = "Counterfactual regret minimisation solver and the bot it trains"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "solver"
+
+[[bin]]
+name = "solve"
+path = "src/main.rs"
+
+[dependencies]
+gutshot-poker = { path = "../poker" }

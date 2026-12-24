@@ -47,6 +47,13 @@ name = "gutshot-poker"
 version = "0.1.0"
 
 [[package]]
+name = "gutshot-solver"
+version = "0.1.0"
+dependencies = [
+ "gutshot-poker",
+]
+
+[[package]]
 name = "gutshot-web"
 version = "0.1.0"
 dependencies = [
