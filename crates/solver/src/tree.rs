@@ -189,6 +189,26 @@ impl Tree {
         self.nodes.len() as u32 - 1
     }
 
+    /// Calls `f(node, bucket, row)` for every row of a table laid out by this
+    /// tree, where `row` is the range of its entries.
+    pub fn for_rows(&self, mut f: impl FnMut(usize, usize, std::ops::Range<usize>)) {
+        for (id, node) in self.nodes.iter().enumerate() {
+            if let Node::Act {
+                round,
+                moves,
+                offset,
+                ..
+            } = node
+            {
+                let n = moves.len();
+                for b in 0..self.buckets[*round] {
+                    let start = offset + b * n;
+                    f(id, b, start..start + n);
+                }
+            }
+        }
+    }
+
     pub fn decisions(&self) -> usize {
         self.nodes
             .iter()

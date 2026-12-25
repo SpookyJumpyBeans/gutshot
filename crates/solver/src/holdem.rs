@@ -190,6 +190,11 @@ pub fn deals(n: usize, threads: usize, seed: u64) -> Vec<Deal> {
         winner: 0,
     };
     let mut out = vec![blank; n];
+    if threads <= 1 {
+        let mut rng = Rng::new(seed).fork();
+        out.fill_with(|| deal(&mut rng));
+        return out;
+    }
     std::thread::scope(|scope| {
         for (t, chunk) in out.chunks_mut(n.div_ceil(threads).max(1)).enumerate() {
             scope.spawn(move || {

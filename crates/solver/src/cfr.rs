@@ -48,6 +48,7 @@ impl Table {
 
 /// Probabilities for every node, bucket and action, laid out by
 /// [`Node::Act::offset`].
+#[derive(Clone)]
 pub struct Strategy(pub Vec<f32>);
 
 pub struct Solver<'a> {
@@ -58,7 +59,24 @@ pub struct Solver<'a> {
     target: Option<(usize, &'a Strategy)>,
 }
 
-fn normalise(weights: &mut [f32]) {
+/// Runs `work(0)`, `work(1)`, ... on `threads` threads and collects the
+/// results in order. One thread means this one: WebAssembly has no others.
+pub fn in_parallel<T: Send>(threads: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    if threads <= 1 {
+        return vec![work(0)];
+    }
+    std::thread::scope(|scope| {
+        let work = &work;
+        let handles: Vec<_> = (0..threads).map(|t| scope.spawn(move || work(t))).collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("a worker thread panicked"))
+            .collect()
+    })
+}
+
+/// Scales weights to sum to 1; all zeros become equal shares.
+pub fn normalise(weights: &mut [f32]) {
     let sum: f32 = weights.iter().sum();
     let n = weights.len() as f32;
     for w in weights.iter_mut() {
@@ -98,32 +116,32 @@ impl<'a> Solver<'a> {
         }
     }
 
+    /// Whether training ever reached this row of the tables.
+    pub fn visited(&self, row: usize, n: usize) -> bool {
+        (row..row + n).any(|i| self.regret.get(i) != 0.0)
+    }
+
     /// Runs `iters` deals, split over `threads`. With one thread the result
     /// depends only on `seed`.
     pub fn train(&self, iters: u64, threads: usize, seed: u64) {
         const CHUNK: u64 = 1024;
         let next = AtomicU64::new(0);
-        std::thread::scope(|scope| {
-            for t in 0..threads as u64 {
-                let next = &next;
-                scope.spawn(move || {
-                    let mut rng = Rng::new(seed ^ t.wrapping_mul(0xA076_1D64_78BD_642F));
-                    loop {
-                        let start = next.fetch_add(CHUNK, Relaxed);
-                        if start >= iters {
-                            break;
-                        }
-                        for i in start..(start + CHUNK).min(iters) {
-                            let weight = (i + 1) as f32 / iters as f32;
-                            let d = rng.below(self.game.deals.len() as u64) as usize;
-                            for player in 0..2 {
-                                if self.target.is_none_or(|(p, _)| p == player) {
-                                    self.walk(0, player, &self.game.deals[d], weight, &mut rng);
-                                }
-                            }
+        in_parallel(threads, |t| {
+            let mut rng = Rng::new(seed ^ (t as u64).wrapping_mul(0xA076_1D64_78BD_642F));
+            loop {
+                let start = next.fetch_add(CHUNK, Relaxed);
+                if start >= iters {
+                    break;
+                }
+                for i in start..(start + CHUNK).min(iters) {
+                    let weight = (i + 1) as f32 / iters as f32;
+                    let d = rng.below(self.game.deals.len() as u64) as usize;
+                    for player in 0..2 {
+                        if self.target.is_none_or(|(p, _)| p == player) {
+                            self.walk(0, player, &self.game.deals[d], weight, &mut rng);
                         }
                     }
-                });
+                }
             }
         });
     }
@@ -177,7 +195,7 @@ impl<'a> Solver<'a> {
 
     /// The average strategy, which is what converges to equilibrium.
     pub fn average(&self) -> Strategy {
-        self.per_row(|row| row.iter_mut().for_each(|_| ()), &self.total)
+        self.per_row(|_| (), &self.total)
     }
 
     /// The action with the most regret everywhere: a learned best response.
@@ -197,22 +215,10 @@ impl<'a> Solver<'a> {
 
     fn per_row(&self, f: impl Fn(&mut [f32]), table: &Table) -> Strategy {
         let mut out: Vec<f32> = (0..self.game.tree.size).map(|i| table.get(i)).collect();
-        for node in &self.game.tree.nodes {
-            if let Node::Act {
-                round,
-                children,
-                offset,
-                ..
-            } = node
-            {
-                let n = children.len();
-                let len = self.game.tree.buckets[*round] * n;
-                for row in out[*offset..offset + len].chunks_mut(n) {
-                    f(row);
-                    normalise(row);
-                }
-            }
-        }
+        self.game.tree.for_rows(|_, _, row| {
+            f(&mut out[row.clone()]);
+            normalise(&mut out[row]);
+        });
         Strategy(out)
     }
 }

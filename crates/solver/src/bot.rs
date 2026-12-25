@@ -5,13 +5,22 @@
 //! its two neighbours, picked at random ("pseudo-harmonic mapping",
 //! Ganzfried and Sandholm, 2013).
 
-use crate::cfr::Strategy;
+use crate::cfr::{normalise, Strategy};
 use crate::holdem::{bucket, tree};
 use crate::tree::{Move, Node, Tree};
 use poker::bots::pot_odds;
 use poker::equity::{equity, DEFAULT_SAMPLES};
-use poker::game::{Action, Bot, Config, HandResult, Street, View};
+use poker::game::{Action, Bot, Config, Event, HandResult, Street, View};
 use poker::rng::Rng;
+use std::sync::Arc;
+
+/// The strategy `solve holdem` trained, as probabilities.
+pub fn trained(tree: &Tree) -> Strategy {
+    let mut s = unpack(include_bytes!("../strategy.bin"), tree.size)
+        .expect("the built-in strategy matches the tree");
+    tree.for_rows(|_, _, row| normalise(&mut s.0[row]));
+    s
+}
 
 const MAGIC: &[u8; 4] = b"GCFR";
 
@@ -45,8 +54,8 @@ pub fn unpack(bytes: &[u8], size: usize) -> Result<Strategy, String> {
 
 /// Plays the strategy `solve holdem` trained.
 pub struct CfrBot {
-    tree: Tree,
-    strategy: Strategy,
+    tree: Arc<Tree>,
+    strategy: Arc<Strategy>,
     rng: Rng,
     /// Where the hand is in the tree; `None` once it has left it.
     node: Option<u32>,
@@ -58,17 +67,18 @@ pub struct CfrBot {
     street: Street,
     /// This street's bucket, worked out once.
     bucket: Option<usize>,
+    /// What the opponent did this hand: tree node and action.
+    opp_moves: Vec<(u32, usize)>,
 }
 
 impl CfrBot {
     pub fn new(seed: u64) -> CfrBot {
-        let tree = tree();
-        let strategy = unpack(include_bytes!("../strategy.bin"), tree.size)
-            .expect("the built-in strategy matches the tree");
-        CfrBot::with(tree, strategy, seed)
+        let tree = Arc::new(tree());
+        let strategy = trained(&tree);
+        CfrBot::with(tree, Arc::new(strategy), seed)
     }
 
-    pub fn with(tree: Tree, strategy: Strategy, seed: u64) -> CfrBot {
+    pub fn with(tree: Arc<Tree>, strategy: Arc<Strategy>, seed: u64) -> CfrBot {
         let mut bot = CfrBot {
             tree,
             strategy,
@@ -79,6 +89,7 @@ impl CfrBot {
             paid: [0; 2],
             street: Street::Preflop,
             bucket: None,
+            opp_moves: vec![],
         };
         bot.reset();
         bot
@@ -92,33 +103,56 @@ impl CfrBot {
         self.paid = self.bet;
         self.street = Street::Preflop;
         self.bucket = None;
+        self.opp_moves.clear();
+    }
+
+    /// The opponent's moves this hand, including those after our last
+    /// decision. Call before [`Bot::hand_end`].
+    pub fn opponent_moves(&mut self, seat: usize, r: &HandResult) -> &[(u32, usize)] {
+        self.catch_up(seat, &r.history);
+        &self.opp_moves
     }
 
     /// Follows everything that happened since the last decision.
-    fn catch_up(&mut self, v: &View) {
-        for e in &v.history[self.seen..] {
+    fn catch_up(&mut self, seat: usize, history: &[Event]) {
+        for e in &history[self.seen..] {
             self.enter(e.street);
             let (p, o) = (e.seat, 1 - e.seat);
             let to = match e.action {
-                Action::Fold => continue,
+                Action::Fold => self.bet[p],
                 Action::Check | Action::Call => self.bet[o].max(self.bet[p]),
                 Action::Raise(to) => to,
             };
             // Our own moves were followed when we made them.
-            if p != v.seat {
+            if p != seat {
                 let called = 2 * self.paid[o];
                 let frac = to.saturating_sub(self.bet[o]) as f32 / called as f32;
                 let left = Config::default().stack - (self.paid[p] + to - self.bet[p]);
-                self.node = self.node.and_then(|n| match e.action {
-                    Action::Raise(_) => self.follow_raise(n, p, frac, left == 0),
-                    _ => self.child(n, p, |m| *m == Move::Call),
+                let tree = self.tree.clone();
+                self.node = self.node.and_then(|n| {
+                    let Node::Act {
+                        player,
+                        moves,
+                        children,
+                        ..
+                    } = &tree.nodes[n as usize]
+                    else {
+                        return None;
+                    };
+                    let a = match e.action {
+                        _ if *player != p => None,
+                        Action::Raise(_) => self.match_raise(moves, frac, left == 0),
+                        Action::Fold => moves.iter().position(|m| *m == Move::Fold),
+                        _ => moves.iter().position(|m| *m == Move::Call),
+                    }?;
+                    self.opp_moves.push((n, a));
+                    Some(children[a])
                 });
             }
             self.paid[p] += to - self.bet[p];
             self.bet[p] = to;
         }
-        self.seen = v.history.len();
-        self.enter(v.street);
+        self.seen = history.len();
     }
 
     fn enter(&mut self, street: Street) {
@@ -129,37 +163,13 @@ impl CfrBot {
         }
     }
 
-    fn child(&self, node: u32, seat: usize, want: impl Fn(&Move) -> bool) -> Option<u32> {
-        match &self.tree.nodes[node as usize] {
-            Node::Act {
-                player,
-                moves,
-                children,
-                ..
-            } if *player == seat => moves.iter().position(want).map(|a| children[a]),
-            _ => None,
-        }
-    }
-
-    /// Maps a raise of any size onto one the tree knows.
-    fn follow_raise(&mut self, node: u32, seat: usize, x: f32, all_in: bool) -> Option<u32> {
-        let Node::Act {
-            player,
-            moves,
-            children,
-            ..
-        } = &self.tree.nodes[node as usize]
-        else {
-            return None;
-        };
-        if *player != seat {
-            return None;
-        }
-        let sizes: Vec<(f32, u32)> = moves
+    /// The tree's raise that stands in for one of `x` times the pot.
+    fn match_raise(&mut self, moves: &[Move], x: f32, all_in: bool) -> Option<usize> {
+        let sizes: Vec<(f32, usize)> = moves
             .iter()
-            .zip(children)
-            .filter_map(|(m, &c)| match m {
-                Move::Raise { frac, .. } => Some((*frac, c)),
+            .enumerate()
+            .filter_map(|(a, m)| match m {
+                Move::Raise { frac, .. } => Some((*frac, a)),
                 _ => None,
             })
             .collect();
@@ -245,7 +255,8 @@ impl Bot for CfrBot {
         if v.history.len() < self.seen {
             self.reset();
         }
-        self.catch_up(v);
+        self.catch_up(v.seat, v.history);
+        self.enter(v.street);
         match self.tree_move(v) {
             Some(a) => a,
             None => {
@@ -298,7 +309,7 @@ mod tests {
         let bot = |seed| {
             let game = holdem::game(1, 1, 1);
             let s = Solver::new(&game).average();
-            Strict(CfrBot::with(game.tree, s, seed))
+            Strict(CfrBot::with(Arc::new(game.tree), Arc::new(s), seed))
         };
         play_match(&Config::default(), &mut bot(1), &mut bot(2), 1_000, 3);
     }
