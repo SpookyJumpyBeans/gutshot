@@ -49,7 +49,7 @@ is heap-allocated, so compiled bots are tiny and need no garbage collector.
 | Compiled bots in the arena | done |
 | Browser playground | done |
 | CFR solver and the `cfr` bot it trained | done |
-| Exploitability score for any bot | planned |
+| Exploitability score for any bot | done |
 
 ## Try it
 
@@ -64,6 +64,7 @@ cargo run -p gutshot-lang -- check examples/*.gut
 cargo run -p gutshot-lang -- build examples/tight_aggro.gut
 cargo run --release -p gutshot-arena -- examples/exploiter.gut maniac
 cargo run --release -p gutshot-arena -- round-robin examples/*.gut
+cargo run --release -p gutshot-arena -- exploit examples/lag.gut
 ```
 
 Anywhere the arena takes a bot name it also takes a `.gut` file, compiled on
@@ -206,6 +207,47 @@ one of the nearest sizes it knows. Head to head over 20,000 hands each
 Its known weak spot is an opponent who keeps making minimum bets, a size it
 never trained on: it wins only 14 ± 13 bb/100 against one.
 
+## How beatable is a bot?
+
+Winning a round robin only shows that a bot beats those opponents. `arena
+exploit` asks a harder question: how much would it lose to someone who had
+studied it? It treats the bot as a black box and
+
+1. **scouts** it over tens of thousands of hands, recording what it does with
+   which cards,
+2. **counters** it, using the solver to build the best reply to that record,
+   and repeats both steps so that bots which adapt are caught adapting, and
+3. **scores** it by what the best counter wins on fresh hands of the real
+   game.
+
+| Bot | Loses at least (bb/100) | Round robin |
+|---|---|---|
+| `cfr` | 1 ± 5 | +119 |
+| `exploiter` | 606 ± 13 | +172 |
+| `tight_aggro` | 655 ± 16 | -76 |
+| `value_bettor` | 829 ± 15 | +325 |
+| `trapper` | 1,018 ± 16 | +526 |
+| `lag` | 1,096 ± 19 | +214 |
+| `balanced` | 1,100 ± 17 | +88 |
+| `push_fold` | 1,125 ± 25 | +120 |
+| `profiler` | 1,138 ± 18 | +242 |
+| `random` | 1,355 ± 22 | -470 |
+| `maniac` | 1,529 ± 21 | -761 |
+| `calling-station` | 2,537 ± 20 | -437 |
+
+The two rankings disagree. `trapper` wins the round robin, yet loses heavily
+to an opponent who knows its habits. For scale, folding every hand loses 75.
+
+Each score is a lower bound: that counter really won that much, but a better
+one may exist. In particular, counters only use the solver's bet sizes, so
+they cannot find a weakness to other sizes, such as the one `cfr` has to
+minimum bets.
+
+The playground has the same test behind "How beatable is it?". It uses a
+smaller budget that suits a browser tab, and gives exactly the numbers
+`arena exploit --quick` does. Most of its scores come out lower than the full
+ones above, by up to a third.
+
 ## Playground
 
 The [playground](https://spookyjumpybeans.github.io/gutshot/) runs entirely
@@ -225,7 +267,7 @@ python3 -m http.server -d target/playground 8000   # then open localhost:8000
 How it fits together:
 
 - `crates/web` builds the compiler and the poker engine into one Wasm module
-  (about 710 KB, half of it the solver's strategy) with a plain C-style interface, so the page needs no
+  (about 770 KB, half of it the solver's strategy) with a plain C-style interface, so the page needs no
   generated glue code.
 - Each bot you compile becomes its own small Wasm module. The engine calls it
   through two imports, and the bot's `equity` and `random` imports call back
