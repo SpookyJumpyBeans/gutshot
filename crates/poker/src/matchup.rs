@@ -46,6 +46,15 @@ impl MatchStats {
         1.96 * se_per_deal / self.big_blind as f64 * 50.0
     }
 
+    /// Adds the deals of another match between the same bots.
+    pub fn merge(&mut self, other: &MatchStats) {
+        self.deals += other.deals;
+        self.net += other.net;
+        self.sum_sq += other.sum_sq;
+        self.showdowns += other.showdowns;
+        self.big_blind = other.big_blind;
+    }
+
     fn record(&mut self, deal_net: i64, showdowns: u64) {
         self.deals += 1;
         self.net += deal_net;
