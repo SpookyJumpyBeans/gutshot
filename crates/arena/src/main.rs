@@ -4,6 +4,7 @@
 //! arena <bot-a> <bot-b> [--deals N] [--seed S]   head-to-head match
 //! arena round-robin [bots...] [--deals N] [--seed S]
 //!                                                every bot vs every bot
+//! arena exploit <bot>... [--quick] [--seed S]    how beatable each bot is
 //! arena bench [--deals N]                        engine throughput
 //! arena list                                     available bots
 //! ```
@@ -13,6 +14,7 @@ mod gut;
 use poker::bots::{self, CallingStation, Maniac};
 use poker::game::Config;
 use poker::matchup::{play_match, MatchStats};
+use solver::exploit::{Budget, Lab};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -20,6 +22,7 @@ struct Opts {
     positional: Vec<String>,
     deals: u64,
     seed: u64,
+    quick: bool,
 }
 
 fn parse_args() -> Result<Opts, String> {
@@ -27,6 +30,7 @@ fn parse_args() -> Result<Opts, String> {
         positional: vec![],
         deals: 10_000,
         seed: 1,
+        quick: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -39,6 +43,7 @@ fn parse_args() -> Result<Opts, String> {
         match a.as_str() {
             "--deals" | "-n" => opts.deals = num("--deals")?,
             "--seed" | "-s" => opts.seed = num("--seed")?,
+            "--quick" => opts.quick = true,
             "-h" | "--help" => opts.positional = vec!["help".into()],
             _ if a.starts_with('-') => return Err(format!("unknown option {a}")),
             _ => opts.positional.push(a),
@@ -53,6 +58,9 @@ usage:
   arena round-robin [bots...] [--deals N] [--seed S]
                                                  built-in bots, plus any listed,
                                                  every bot vs every bot
+  arena exploit <bot>... [--quick] [--seed S]    how beatable each bot is: what a
+                                                 strategy built to beat it wins
+                                                 (--quick: as the playground does)
   arena bench [--deals N]                        engine throughput
   arena list                                     available bots
 
@@ -187,6 +195,38 @@ fn round_robin(extra: &[&str], o: &Opts) -> Result<(), String> {
     Ok(())
 }
 
+fn exploit(bots: &[&str], o: &Opts) -> Result<(), String> {
+    for b in bots {
+        make(b, 0)?;
+    }
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let budget = if o.quick {
+        Budget::quick()
+    } else {
+        // Leave some of the machine free.
+        Budget::full((cores / 2).max(1))
+    };
+    let lab = Lab::new(budget, o.seed);
+    let w = bots.iter().map(|n| label(n).len()).max().unwrap_or(0);
+    for b in bots {
+        let t = Instant::now();
+        let s = lab.score(
+            &|seed| make(b, seed).expect("checked above"),
+            o.seed,
+            |_| (),
+        );
+        println!(
+            "{:w$}  loses at least {:7.1} ± {:5.1} bb/100  (counter from round {}, {:.0?})",
+            label(b),
+            s.stats.bb_per_100(),
+            s.stats.ci95(),
+            s.round,
+            t.elapsed()
+        );
+    }
+    Ok(())
+}
+
 fn bench(o: &Opts) {
     let cfg = Config::default();
     let deals = o.deals.max(100_000);
@@ -218,6 +258,7 @@ fn run() -> Result<(), String> {
         }
         ["bench"] => bench(&o),
         ["round-robin", extra @ ..] => round_robin(extra, &o)?,
+        ["exploit", names @ ..] if !names.is_empty() => exploit(names, &o)?,
         [a, b] => head_to_head(a, b, &o)?,
         _ => println!("{USAGE}"),
     }
