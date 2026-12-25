@@ -304,6 +304,11 @@ kbd {
 .table .r { text-align: right; font-family: var(--mono); font-size: 13px; white-space: nowrap; padding-right: 16px; }
 .table .pm { color: var(--pencil); }
 .table th.r { font: italic 14px var(--serif); }
+.table .you td { font-weight: 600; background: rgba(30, 27, 23, .06); }
+progress { appearance: none; width: 100%; height: 6px; border: 1px solid var(--ink); background: transparent; }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--ink); transition: width .3s; }
+progress::-moz-progress-bar { background: var(--ink); }
 .pill { font-size: 14px; font-style: italic; }
 .pill.win { color: var(--green); }
 .pill.loss { color: var(--red); }

@@ -20,11 +20,16 @@ const $ = (id) => document.getElementById(id);
 
 // -- Worker RPC --------------------------------------------------------------
 
-const worker = new Worker("worker.js");
 const pending = new Map();
 let nextId = 1;
 
-worker.onmessage = ({ data }) => {
+function startWorker() {
+  const w = new Worker("worker.js");
+  w.onmessage = receive;
+  return w;
+}
+
+function receive({ data }) {
   const p = pending.get(data.id);
   if (!p) return;
   if (data.progress !== undefined) {
@@ -34,13 +39,15 @@ worker.onmessage = ({ data }) => {
   pending.delete(data.id);
   if (data.error) p.reject(new Error(data.error));
   else p.resolve(data);
-};
+}
 
-function call(msg, onProgress) {
+const worker = startWorker();
+
+function call(msg, onProgress, to = worker) {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress });
-    worker.postMessage({ ...msg, id });
+    to.postMessage({ ...msg, id });
   });
 }
 
@@ -236,11 +243,15 @@ function showStatus(r) {
 
 let catalog = null;
 let busy = false;
+/** The worker measuring a bot, or null. It has its own so the editor and
+ * matches keep working meanwhile. */
+let scorer = null;
 
 function updateButtons() {
   const can = !busy && compiled?.ok;
   $("play").disabled = !can;
   $("gauntlet").disabled = !can;
+  $("score").disabled = scorer === null && !compiled?.ok;
   $("play").textContent = busy ? "Playing…" : "Play";
 }
 
@@ -419,6 +430,78 @@ function runGauntlet() {
   });
 }
 
+// What `arena exploit --quick` gives the other bots, for comparison.
+const KNOWN_SCORES = [
+  ["cfr", 0.9],
+  ["exploiter.gut", 411.0],
+  ["tight_aggro.gut", 519.1],
+  ["value_bettor.gut", 715.2],
+  ["trapper.gut", 901.3],
+  ["profiler.gut", 944.2],
+  ["lag.gut", 988.9],
+  ["balanced.gut", 1015.1],
+  ["push_fold.gut", 1059.1],
+  ["maniac", 1482.8],
+  ["calling-station", 2548.1],
+];
+
+async function scoreBot() {
+  if (scorer) {
+    stopScoring();
+    $("score-card").hidden = true;
+    return;
+  }
+  const { seed } = settings();
+  const mine = startWorker();
+  scorer = mine;
+  $("score").textContent = "Stop";
+  $("score-card").hidden = false;
+  $("score-result").hidden = true;
+  $("score-running").hidden = false;
+  $("score-error").hidden = true;
+  $("score-bar").value = 0;
+  $("score-step").textContent = "Dealing practice hands.";
+  try {
+    const { result } = await call(
+      { type: "score", bot: you(), seed },
+      ({ progress }) => {
+        $("score-bar").value = progress;
+        if (progress > 0) $("score-step").textContent = "Studying your bot and building a strategy to beat it.";
+      },
+      mine,
+    );
+    if (scorer === mine) showScore(result);
+  } catch (e) {
+    $("score-error").textContent = e.message;
+    $("score-error").hidden = false;
+  }
+  if (scorer === mine) stopScoring();
+}
+
+function stopScoring() {
+  scorer.terminate();
+  scorer = null;
+  $("score").textContent = "How beatable is it?";
+  $("score-running").hidden = true;
+  updateButtons();
+}
+
+function showScore(r) {
+  const beaten = r.bb100 > r.ci95;
+  $("score-num").textContent = fmt(-r.bb100);
+  $("score-num").className = `num ${beaten ? "loss" : ""}`;
+  $("score-ci").textContent = `± ${r.ci95.toFixed(1)}`;
+  $("score-verdict").textContent = beaten
+    ? "A strategy built to beat your bot wins this much from it."
+    : "Nothing it tried beats your bot. That is rare.";
+  const rows = [...KNOWN_SCORES.map(([name, loss]) => ({ name, loss })), { name: "your bot", loss: r.bb100, you: true }];
+  rows.sort((a, b) => a.loss - b.loss);
+  $("score-rows").innerHTML = rows
+    .map((b) => `<tr class="${b.you ? "you" : ""}"><td>${escapeHtml(b.name)}</td><td class="r">${fmt(-Math.round(b.loss)).replace(".0", "")}</td></tr>`)
+    .join("");
+  $("score-result").hidden = false;
+}
+
 // -- Start-up --------------------------------------------------------------------
 
 async function start() {
@@ -438,6 +521,7 @@ async function start() {
 
   $("play").addEventListener("click", playMatch);
   $("gauntlet").addEventListener("click", runGauntlet);
+  $("score").addEventListener("click", scoreBot);
 
   setSource(localStorage.getItem(STORAGE_KEY) ?? STARTER);
 }

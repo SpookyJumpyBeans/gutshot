@@ -14,6 +14,8 @@ const decoder = new TextDecoder();
 let core = null;
 let catalog = null;
 const slots = [null, null];
+const modules = [null, null];
+let onProgress = null;
 
 const ready = (async () => {
   const imports = {
@@ -23,6 +25,8 @@ const ready = (async () => {
         const end = slots[slot].on_hand_end;
         if (end) end(...result);
       },
+      bot_reset: (slot) => instantiate(slot),
+      score_progress: (done) => onProgress?.(done),
     },
   };
   const response = fetch("gutshot_web.wasm");
@@ -68,8 +72,14 @@ function prepare(spec, slot) {
   if (!compiled.ok) {
     throw new Error(`${spec.name} does not compile:\n${compiled.report}`);
   }
-  const module = new WebAssembly.Module(compiled.wasm);
-  const instance = new WebAssembly.Instance(module, {
+  modules[slot] = new WebAssembly.Module(compiled.wasm);
+  instantiate(slot);
+  return -(slot + 1);
+}
+
+/** Puts a fresh copy of a slot's bot in place, with its vars reset. */
+function instantiate(slot) {
+  const instance = new WebAssembly.Instance(modules[slot], {
     env: {
       equity: (hand, board) => core.equity(slot, hand, board),
       random: () => core.random(slot),
@@ -77,7 +87,6 @@ function prepare(spec, slot) {
   });
   instance.exports.init(BigInt(catalog.big_blind));
   slots[slot] = instance.exports;
-  return -(slot + 1);
 }
 
 /** One match, from `a`'s point of view. Fresh bot instances every time. */
@@ -107,6 +116,13 @@ self.onmessage = async ({ data: msg }) => {
       case "match":
         self.postMessage({ id: msg.id, result: play(msg.a, msg.b, msg.deals, msg.seed) });
         break;
+      case "score": {
+        const id = prepare(msg.bot, 0);
+        onProgress = (progress) => self.postMessage({ id: msg.id, progress });
+        if (!core.score(id, msg.seed)) throw new Error("unknown bot");
+        self.postMessage({ id: msg.id, result: JSON.parse(decoder.decode(output())) });
+        break;
+      }
       case "gauntlet": {
         // The player's bot against every opponent, reporting as it goes.
         const rows = [];

@@ -73,6 +73,7 @@
         <div class="row buttons">
           <button id="play" class="primary" disabled>Play</button>
           <button id="gauntlet" disabled>Play everyone</button>
+          <button id="score" disabled>How beatable is it?</button>
         </div>
         <p class="note">Every deal is played twice with the seats swapped, so
           neither bot gets luckier cards. The score is big blinds won per
@@ -94,6 +95,30 @@
         <p id="verdict" class="verdict"></p>
         <p class="facts"><span id="f-hands"></span> hands, <span id="f-showdowns"></span>
           of them to a showdown, at <span id="f-speed"></span> hands a second.</p>
+      </div>
+
+      <div class="card" id="score-card" hidden>
+        <h2>How beatable is your bot?</h2>
+        <div id="score-running">
+          <progress id="score-bar" max="1" value="0" aria-label="Progress"></progress>
+          <p class="note"><span id="score-step"></span> This takes up to a
+            minute, and you can keep editing meanwhile.</p>
+        </div>
+        <pre class="error-box" id="score-error" hidden></pre>
+        <div id="score-result" hidden>
+          <div class="big">
+            <span id="score-num" class="num"></span>
+            <span class="unit">bb/100</span>
+            <span id="score-ci" class="ci"></span>
+          </div>
+          <p id="score-verdict" class="verdict"></p>
+          <table class="table">
+            <thead><tr><th>Bot</th><th class="r">Against its counter</th></tr></thead>
+            <tbody id="score-rows"></tbody>
+          </table>
+          <p class="note">Closer to zero is better. A smarter opponent might
+            find more, so the real figure could be worse.</p>
+        </div>
       </div>
 
       <div class="card" id="gauntlet-card" hidden>
