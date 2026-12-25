@@ -26,6 +26,7 @@ use poker::game::{Action, Bot, Config, HandResult, Street, View};
 use poker::matchup::play_match_observed;
 use poker::rng::Rng;
 use solver::bot::CfrBot;
+use solver::exploit::{Budget, Lab};
 use std::cell::RefCell;
 use std::fmt::Write;
 
@@ -213,6 +214,10 @@ extern "C" {
         opp_raises: i64,
     ) -> i64;
     fn bot_hand_end(slot: i32, won: i64, showdown: i32, opp_raises: i64, opp_folded: i32);
+    /// Replaces the bot in `slot` with a fresh copy that remembers nothing.
+    fn bot_reset(slot: i32);
+    /// Reports the share of a [`score`] call that is done.
+    fn score_progress(done: f64);
 }
 
 // Off the web there is no page to call into; these keep the crate building
@@ -238,6 +243,10 @@ unsafe fn bot_act(
 }
 #[cfg(not(target_arch = "wasm32"))]
 unsafe fn bot_hand_end(_: i32, _: i64, _: i32, _: i64, _: i32) {}
+#[cfg(not(target_arch = "wasm32"))]
+unsafe fn bot_reset(_: i32) {}
+#[cfg(not(target_arch = "wasm32"))]
+unsafe fn score_progress(_: f64) {}
 
 /// A compiled bot living in the page.
 struct PageBot {
@@ -295,8 +304,8 @@ impl Bot for PageBot {
     }
 }
 
-/// A bot named by the page: an index into the catalog's built-ins (0 and up) or a compiled bot's
-/// slot (-1 for slot 0, -2 for slot 1).
+/// A bot named by the page: an index into the catalog's built-ins (0 and up)
+/// or a compiled bot's slot (-1 for slot 0, -2 for slot 1).
 fn make(id: i32, seed: u64) -> Option<Box<dyn Bot>> {
     if id < 0 {
         let slot = -id - 1;
@@ -341,6 +350,36 @@ pub extern "C" fn play(a: i32, b: i32, deals: u32, seed: u32) -> i32 {
             json_f64(stats.ci95()),
             stats.showdowns,
             samples.join(",")
+        )
+        .into_bytes(),
+    );
+    1
+}
+
+/// Scores how beatable bot `id` (see [`make`]) is and leaves the result as
+/// JSON. The numbers match `arena exploit --quick` for the same seed.
+/// Returns 0 if the bot id is unknown.
+#[no_mangle]
+pub extern "C" fn score(id: i32, seed: u32) -> i32 {
+    let seed = seed as u64;
+    if make(id, 0).is_none() {
+        return 0;
+    }
+    unsafe { score_progress(0.0) };
+    let lab = Lab::new(Budget::quick(), seed);
+    let fresh = |seed| {
+        if id < 0 {
+            unsafe { bot_reset(-id - 1) };
+        }
+        make(id, seed).expect("checked above")
+    };
+    let s = lab.score(&fresh, seed, |done| unsafe { score_progress(done) });
+    set_out(
+        format!(
+            r#"{{"bb100":{},"ci95":{},"hands":{}}}"#,
+            json_f64(s.stats.bb_per_100()),
+            json_f64(s.stats.ci95()),
+            s.stats.hands()
         )
         .into_bytes(),
     );
